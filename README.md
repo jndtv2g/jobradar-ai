@@ -1,4 +1,4 @@
-# JobRadar AI — MVP v0.1
+# JobRadar AI - MVP v0.1
 
 A personal job-discovery system that polls public job-board endpoints, normalizes and deduplicates listings, scores them against a candidate profile, stores them in PostgreSQL, and sends email alerts for strong matches.
 
