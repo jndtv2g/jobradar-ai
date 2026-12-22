@@ -9,10 +9,14 @@ export type NormalizedJob = {
   description: string; publishedAt?: Date; expiresAt?: Date;
 };
 export type Eligibility = { status: 'ELIGIBLE' | 'INELIGIBLE' | 'UNKNOWN'; reason: string; /** Text from the listing. */ evidence: string | null };
+/** Where the listing says the employer or its client is based. */
+export type Employer = { country: string; preferred: boolean; evidence: string };
 export type MatchResult = {
   score: number; summary: string; reasons: string[]; concerns: string[]; skillsFound: string[]; missingSkills: string[];
   eligibility: Eligibility;
+  /** Null when not stated, which is usual. */
+  employer: Employer | null;
   /** Rule-based points per component, and the maximum total allowed. */
-  breakdown: { title: number; skills: number; eligibility: number; workplace: number; experience: number; employment: number; schedule: number; cap: number };
+  breakdown: { title: number; skills: number; eligibility: number; workplace: number; experience: number; employment: number; employer: number; schedule: number; cap: number };
   version: string; /** 'rules' or the AI model name. */ evaluatedBy: string;
 };

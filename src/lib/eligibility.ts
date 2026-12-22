@@ -19,12 +19,13 @@ function countryNames(): string[] {
   const names = [...letters].flatMap(a => [...letters].map(b => display.of(a + b))).filter((n): n is string => Boolean(n));
   return names.filter(n => !/philippines|world|unknown|pseudo|outlying/i.test(n));
 }
+export const COUNTRY_NAMES = countryNames();
 const REGIONS = ['Europe', 'EMEA', 'LATAM', 'Latin America', 'South America', 'North America', 'Americas', 'AMER', 'Hong Kong', 'Macau', 'Bosnia', 'KSA', 'NYC', 'Africa', 'Middle East', 'Nordics', 'DACH', 'Benelux', 'England', 'Scotland', 'Wales', 'Turkey', 'Czech Republic'];
 const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming', 'Ontario', 'Quebec', 'British Columbia', 'Alberta', 'Manitoba', 'Saskatchewan', 'Nova Scotia'];
 const STATE_CODES = 'AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC|ON|QC|BC|AB';
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Case-sensitive: "US" is a country, "us" is a pronoun.
-const OTHER_PLACE = `(?:(?:${[...countryNames(), ...REGIONS, ...STATES].sort((a, b) => b.length - a.length).map(escape).join('|')}|USA|US|UK|EU|UAE)\\b|U\\.S\\.(?:A\\.)?|U\\.K\\.|E\\.U\\.)`;
+const OTHER_PLACE = `(?:(?:${[...COUNTRY_NAMES, ...REGIONS, ...STATES].sort((a, b) => b.length - a.length).map(escape).join('|')}|USA|US|UK|EU|UAE)\\b|U\\.S\\.(?:A\\.)?|U\\.K\\.|E\\.U\\.)`;
 const OTHER_LOCATION = new RegExp(`(?:^|[^A-Za-z])${OTHER_PLACE}|,\\s*(?:${STATE_CODES})\\b`);
 
 const CUE = "(?:[Mm]ust|[Aa]pplicants?|[Cc]andidates?|[Yy]ou(?:['’]re| are| will be| need to)|[Oo]nly (?:hire|hiring|considering|accepting|open)|[Rr]equired to|[Nn]eed to|[Oo]pen to)";
