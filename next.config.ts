@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The default corner covers the theme toggle.
+  devIndicators: { position: 'bottom-right' },
   headers: async () => [{
     source: '/:path*',
     headers: [
