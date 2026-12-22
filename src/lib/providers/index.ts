@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { getJson } from '../http';
+import { makePay } from '../pay';
 import type { FetchResult, JobSource, NormalizedJob } from '../types';
 
 // Only the fields we read. Unknown fields are ignored, so providers can add more.
@@ -7,16 +8,19 @@ const text = z.string().min(1);
 // Shown as a clickable link, so never accept schemes such as javascript:.
 const link = z.url({ protocol: /^https?$/ });
 const optional = z.string().nullish().transform(v => v ?? undefined);
+const money = z.number().nullish().catch(null);
 const GreenhouseJob = z.object({ id: z.number(), absolute_url: link, title: text, company_name: optional, location: z.object({ name: optional }).nullish(), content: optional, first_published: optional });
 const LeverJob = z.object({
-  id: text, hostedUrl: link.optional(), applyUrl: link, text, country: optional, workplaceType: optional, description: optional, additional: optional, createdAt: z.number().optional(),
+  id: text, hostedUrl: link.optional(), applyUrl: link, text, country: optional, workplaceType: optional, description: optional, additional: optional, salaryRange: z.object({ min: money, max: money, currency: optional, interval: optional }).nullish().catch(null), createdAt: z.number().optional(),
   categories: z.object({ location: optional, commitment: optional, allLocations: z.array(z.string()).nullish() }).nullish(),
   lists: z.array(z.object({ text: optional, content: optional })).nullish()
 });
 const AshbyAddress = z.object({ postalAddress: z.object({ addressCountry: optional }).nullish() }).nullish();
 const AshbyPlace = z.object({ location: optional, address: AshbyAddress });
-const AshbyJob = AshbyPlace.extend({ id: text, jobUrl: link.optional(), applyUrl: link, title: text, secondaryLocations: z.array(AshbyPlace).nullish(), workplaceType: optional, employmentType: optional, descriptionHtml: optional, descriptionPlain: optional, publishedAt: optional, isListed: z.boolean().optional() });
-const HimalayasJob = z.object({ guid: link, applicationLink: link, title: text, companyName: text, employmentType: optional, locationRestrictions: z.array(z.string()).nullish(), timezoneRestrictions: z.array(z.number()).nullish(), description: optional, expiryDate: z.number().nullish() });
+const AshbyJob = AshbyPlace.extend({ id: text, jobUrl: link.optional(), applyUrl: link, title: text, secondaryLocations: z.array(AshbyPlace).nullish(), workplaceType: optional, employmentType: optional, descriptionHtml: optional, descriptionPlain: optional, publishedAt: optional, isListed: z.boolean().optional(),
+  // Pay is a bonus: if its format changes, keep the job.
+  compensation: z.object({ summaryComponents: z.array(z.object({ compensationType: optional, interval: optional, currencyCode: optional, minValue: money, maxValue: money })).nullish() }).nullish().catch(null) });
+const HimalayasJob = z.object({ guid: link, applicationLink: link, title: text, companyName: text, employmentType: optional, minSalary: money, maxSalary: money, salaryPeriod: optional, currency: optional, locationRestrictions: z.array(z.string()).nullish(), timezoneRestrictions: z.array(z.number()).nullish(), description: optional, expiryDate: z.number().nullish() });
 
 /** Validates each listing on its own, so one malformed job does not hide the rest of the board. */
 function normalize<T>(items: unknown[], schema: z.ZodType<T>, toJob: (item: T) => NormalizedJob): FetchResult {
@@ -38,6 +42,10 @@ function leverPlaces(j: z.infer<typeof LeverJob>): Pick<NormalizedJob, 'location
   const country = j.country ? new Intl.DisplayNames(['en'], { type: 'region' }).of(j.country) : undefined;
   // "US" and "UK" already name the country.
   return { location: /^(US|USA|UK)$/.test(primary ?? '') ? primary : withCountry(primary, country), locations: others };
+}
+function ashbyPay(j: z.infer<typeof AshbyJob>) {
+  const salary = j.compensation?.summaryComponents?.find(c => c.compensationType === 'Salary');
+  return makePay(salary?.minValue, salary?.maxValue, salary?.currencyCode, salary?.interval);
 }
 const toDate = (value?: string | number | null) => (value ? new Date(value) : undefined);
 
@@ -67,7 +75,7 @@ async function fetchHimalayas(query: string): Promise<FetchResult> {
     listingUrl: j.applicationLink, applyMethod: 'UNKNOWN',
     title: j.title, company: j.companyName, ...himalayasPlaces(j.locationRestrictions ?? [], j.timezoneRestrictions ?? []),
     // Himalayas lists only remote jobs.
-    workplaceType: 'remote', employmentType: j.employmentType, description: clean(j.description),
+    workplaceType: 'remote', employmentType: j.employmentType, pay: makePay(j.minSalary, j.maxSalary, j.currency, j.salaryPeriod), description: clean(j.description),
     // pubDate is documented as the last update, so publication time stays unknown.
     expiresAt: j.expiryDate ? new Date(j.expiryDate * 1000) : undefined
   }));
@@ -93,7 +101,7 @@ export async function fetchBoard(source: JobSource): Promise<FetchResult> {
     case 'lever': {
       const jobs = z.array(z.unknown()).parse(await getJson(`https://api.lever.co/v0/postings/${board}?mode=json`));
       return normalize(jobs, LeverJob, j => ({
-        source: 'lever', sourceJobId: j.id, url: j.hostedUrl ?? j.applyUrl, applyUrl: j.applyUrl, applyMethod: 'EMPLOYER_SITE', title: j.text, company: source.board, ...leverPlaces(j), workplaceType: j.workplaceType, employmentType: j.categories?.commitment,
+        source: 'lever', sourceJobId: j.id, url: j.hostedUrl ?? j.applyUrl, applyUrl: j.applyUrl, applyMethod: 'EMPLOYER_SITE', title: j.text, company: source.board, ...leverPlaces(j), workplaceType: j.workplaceType, employmentType: j.categories?.commitment, pay: makePay(j.salaryRange?.min, j.salaryRange?.max, j.salaryRange?.currency, j.salaryRange?.interval),
         description: clean([j.description, ...(j.lists ?? []).flatMap(list => [list.text, list.content]), j.additional].filter(Boolean).join(' ')),
         // createdAt is returned by the live API but undocumented: creation time, which may precede publication.
         publishedAt: toDate(j.createdAt)
@@ -103,7 +111,7 @@ export async function fetchBoard(source: JobSource): Promise<FetchResult> {
       const { jobs } = jobList.parse(await getJson(`https://api.ashbyhq.com/posting-api/job-board/${board}?includeCompensation=true`));
       const listed = jobs.filter(j => (j as { isListed?: boolean } | null)?.isListed !== false);
       return normalize(listed, AshbyJob, j => ({
-        source: 'ashby', sourceJobId: j.id, url: j.jobUrl ?? j.applyUrl, applyUrl: j.applyUrl, applyMethod: 'EMPLOYER_SITE', title: j.title, company: source.board, location: ashbyPlace(j), locations: (j.secondaryLocations ?? []).map(ashbyPlace).filter(l => l !== undefined), workplaceType: j.workplaceType, employmentType: j.employmentType,
+        source: 'ashby', sourceJobId: j.id, url: j.jobUrl ?? j.applyUrl, applyUrl: j.applyUrl, applyMethod: 'EMPLOYER_SITE', title: j.title, company: source.board, location: ashbyPlace(j), locations: (j.secondaryLocations ?? []).map(ashbyPlace).filter(l => l !== undefined), workplaceType: j.workplaceType, employmentType: j.employmentType, pay: ashbyPay(j),
         description: j.descriptionHtml ? clean(j.descriptionHtml) : j.descriptionPlain ?? '',
         // Ashby documents this as the time the job was *last* published.
         publishedAt: toDate(j.publishedAt)

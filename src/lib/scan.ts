@@ -7,6 +7,8 @@ import { matchVersion } from './matching';
 import { ingest } from './ingest';
 import { withListings } from './links';
 import { prisma } from './prisma';
+import { loadProfile } from './profile';
+import { loadRates, refreshRates } from './rates';
 import { fetchBoard } from './providers';
 import { isDue, SourceSchema, toRow } from './sources';
 import type { JobSource } from './types';
@@ -60,7 +62,7 @@ async function sendAlerts(now: Date, errors: string[]): Promise<number> {
     take: MAX_PER_EMAIL
   });
   if (!pending.length) return 0;
-  try { await sendDigest(pending); }
+  try { await sendDigest(pending, (await loadRates())?.rates ?? null, loadProfile()); }
   catch (error) { errors.push(`alert email: ${message(error)}`); return 0; }
   await prisma.job.updateMany({ where: { id: { in: pending.map(job => job.id) } }, data: { notifiedAt: new Date() } });
   return pending.length;
@@ -86,6 +88,7 @@ export async function finishScan({ id, now }: { id: string; now: Date }) {
   const errors: string[] = [];
   try {
     await importEnvSources();
+    await refreshRates(now);
     // When the rules or profile change, check sources now instead of leaving old scores up for an hour.
     // Only listings still up at the last check count: a removed one could never be refreshed.
     const outdated = new Map((await prisma.sourceJob.groupBy({ by: ['sourceId'], where: { OR: [{ matchVersion: null }, { matchVersion: { not: matchVersion() } }] }, _max: { lastSeenAt: true } })).map(g => [g.sourceId, g._max.lastSeenAt]));

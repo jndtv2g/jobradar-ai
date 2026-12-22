@@ -6,7 +6,10 @@ import { Logo, PageTitle, Score } from '@/components/ui';
 import { ELIGIBILITY, isClosed, jobFilter, manilaDate, manilaTime, matchOf, PAGE_SIZE, parseSearch, searchHref, SHIFT_FILTERS, shiftLabel, STATUSES, VIEWS } from '@/lib/display';
 import type { ShiftFilter, View } from '@/lib/display';
 import { jobLinks, withListings } from '@/lib/links';
+import { comparePay, listedPay, PAY_STATUS, payOf, pesoPay } from '@/lib/pay';
 import { prisma } from '@/lib/prisma';
+import { loadProfile } from '@/lib/profile';
+import { loadRates } from '@/lib/rates';
 
 export const dynamic = 'force-dynamic';
 const CHIPS = 3;
@@ -15,9 +18,11 @@ const HINTS: Partial<Record<ShiftFilter, string>> = { morning: 'Starts 4 to 11 A
 export default async function Jobs({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const search = parseSearch(await searchParams), now = new Date();
   const views = Object.keys(VIEWS) as View[];
-  const [jobs, latest, ...counts] = await Promise.all([
+  const target = loadProfile();
+  const [jobs, latest, exchange, ...counts] = await Promise.all([
     prisma.job.findMany({ where: jobFilter(search, now), orderBy: [...(search.view === 'mine' ? [{ statusChangedAt: 'desc' as const }] : []), { matchScore: 'desc' }, { discoveredAt: 'desc' }, { id: 'asc' }], omit: { description: true }, include: withListings, take: PAGE_SIZE, skip: (search.page - 1) * PAGE_SIZE }),
     prisma.scanRun.findFirst({ orderBy: { startedAt: 'desc' } }),
+    loadRates(),
     ...views.map(view => prisma.job.count({ where: jobFilter({ ...search, view, status: null }, now) }))
   ]);
   const total = search.view === 'mine' && search.status ? await prisma.job.count({ where: jobFilter(search, now) }) : counts[views.indexOf(search.view)], pages = Math.ceil(total / PAGE_SIZE);
@@ -40,9 +45,10 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
     {jobs.length === 0 ? <div className="empty"><strong>No jobs here.</strong><p>{search.view === 'mine' && !search.q && !search.contract && search.shift === 'any' ? 'Set a status on any job, such as Saved or Applied, and it appears here.' : search.q || search.contract || search.shift !== 'any' ? 'Try a different search or turn off a filter. Many listings do not state their hours, and night shifts are only under All jobs.' : 'New jobs appear after the next scan.'}</p></div> : <ul className="grid">{jobs.map(job => {
       const match = matchOf(job), [link] = jobLinks(job, now), skills = match?.skillsFound ?? [];
       const eligibility = ELIGIBILITY[match?.eligibility?.status ?? 'UNKNOWN'];
+      const pay = payOf(job), compared = comparePay(pay, exchange?.rates ?? null, target), payStatus = PAY_STATUS[compared.status];
       return <li key={job.id} className="card">
         <div className="card-head"><Logo company={job.company} /><div className="names"><span>{job.company}</span><Link href={`/jobs/${job.id}`}>{job.title}</Link></div><a className="tile" href={link.url} target="_blank" rel="noreferrer" aria-label={`${link.label}: ${job.title}`} title={link.label}><Icon name="open" /></a></div>
-        <dl><div><dt>Match score</dt><dd><Score score={job.matchScore ?? 0} /></dd></div><div><dt>Philippines</dt><dd className={eligibility.tone}>{eligibility.label}</dd></div><div><dt>Type</dt><dd>{job.employmentType ?? 'Not stated'}</dd></div><div><dt>Shift</dt><dd title={match?.schedule?.hours ? `${match.schedule.hours} PH time` : undefined}>{shiftLabel(match)}</dd></div></dl>
+        <dl><div><dt>Match score</dt><dd><Score score={job.matchScore ?? 0} /></dd></div><div><dt>Philippines</dt><dd className={eligibility.tone}>{eligibility.label}</dd></div><div><dt>Type</dt><dd>{job.employmentType ?? 'Not stated'}</dd></div><div><dt>Pay</dt><dd>{pay && <><span className="pay">{listedPay(pay)}</span>{pesoPay(pay, compared) && <span className="pay muted">{pesoPay(pay, compared)}</span>}</>}<span className={pay ? `pay ${payStatus.tone}` : undefined} title={compared.status === 'UNCLEAR' ? compared.note ?? undefined : undefined}>{payStatus.label}</span></dd></div><div><dt>Shift</dt><dd title={match?.schedule?.hours ? `${match.schedule.hours} PH time` : undefined}>{shiftLabel(match)}</dd></div></dl>
         <div className="chips">{skills.slice(0, CHIPS).map(skill => <span key={skill}>{skill}</span>)}{skills.length > CHIPS && <span>+{skills.length - CHIPS}</span>}{skills.length === 0 && <span className="faint">No matching skills listed</span>}</div>
         <div className="card-foot"><StatusSelect jobId={job.id} title={job.title} status={job.applicationStatus} />{job.applicationStatus && <span className="muted">{isClosed(job, now) ? <strong className="warn">Listing closed</strong> : job.statusChangedAt && manilaDate(job.statusChangedAt)}</span>}</div>
       </li>;

@@ -3,7 +3,12 @@ export const PROVIDERS = ['greenhouse', 'lever', 'ashby', 'himalayas'] as const;
 export type JobSource = { provider: (typeof PROVIDERS)[number]; board: string };
 /** `complete` is false when listings may be missing, so absence does not mean a job closed. */
 export type FetchResult = { jobs: NormalizedJob[]; complete: boolean; invalid: number };
+export type PayPeriod = 'HOUR' | 'MONTH' | 'YEAR';
+/** Pay exactly as listed, before any conversion. */
+export type Pay = { min: number; max: number; currency: string; period: PayPeriod };
 export type NormalizedJob = {
+  /** From the source's own pay fields. Otherwise the description is searched. */
+  pay?: Pay;
   source: string; /** The source's own ID. */ sourceJobId?: string; /** Identifies the job. */ url: string;
   /** Listing link to show people, if it must differ from `url`. */ listingUrl?: string;
   /** Direct application link, only if the source gives one. */ applyUrl?: string; applyMethod?: 'EMPLOYER_SITE' | 'PLATFORM' | 'UNKNOWN';

@@ -66,7 +66,7 @@ dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 6p
 
 button { font: inherit; cursor: pointer; }
 .sidebar { display: flex; flex-direction: column; } .sidebar-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; } .signout button { padding: 9px 12px; background: none; border: 0; color: var(--muted); } .signout button:hover { color: var(--text); }
-.login { display: grid; place-items: center; min-height: 100vh; padding: 16px; } .login form { display: grid; gap: 12px; width: 100%; max-width: 340px; padding: 24px; } .login .brand { margin: 0 0 4px; padding: 0 0 16px; }
+.login { display: grid; grid-template-rows: 1fr auto; justify-items: center; min-height: 100vh; padding: 16px; } .login main { align-self: center; width: 100%; max-width: 340px; } .login form { display: grid; gap: 12px; padding: 24px; } .login .brand { margin: 0 0 4px; padding: 0 0 16px; }
 .login input { padding: 10px 12px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); font: inherit; } .login button { padding: 10px; border: 0; border-radius: 8px; }
 @media (max-width: 860px) { .sidebar { flex-direction: row; } .sidebar-foot { margin: 0 0 0 auto; } .sidebar nav { order: 1; width: 100%; } }
 
@@ -83,3 +83,6 @@ button { font: inherit; cursor: pointer; }
 .prepare, .upload { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 4px 0 12px; }
 .kit h3 { display: flex; align-items: center; gap: 10px; margin: 20px 0 8px; font-size: 14px; } .kit li { margin-bottom: 8px; } .letter { padding: 14px; background: var(--bg); border-radius: 8px; white-space: pre-wrap; } .qa > div { display: block; } .qa dd { text-align: left; }
 .profile { display: grid; gap: 16px; max-width: 900px; } .profile label { display: block; margin: 12px 0 4px; } .profile textarea, .profile .field input { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); font: inherit; } .profile textarea { resize: vertical; }
+
+.pay { display: block; } .pay + .pay { font-size: 13px; }
+.panel { display: flex; flex-direction: column; } .panel > main { flex: 1; } .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; } .login .footer { border: 0; text-align: center; }

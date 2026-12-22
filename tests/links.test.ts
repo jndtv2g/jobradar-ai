@@ -56,17 +56,18 @@ describe('findDuplicate', () => {
 
 describe('alert email', () => {
   const alert = (over: Partial<AlertJob> = {}): AlertJob => {
-    const job = { ...base, id: '1', title: 'QA Engineer', company: 'Binance', location: 'Remote', employmentType: 'Contractor', publishedAt: null, discoveredAt: new Date('2026-12-22T04:00:00Z'), listings: [lever, himalayas], ...over };
+    const job = { ...base, id: '1', title: 'QA Engineer', company: 'Binance', location: 'Remote', employmentType: 'Contractor', salaryMin: 1800, salaryMax: 2150, salaryCurrency: 'USD', salaryPeriod: 'MONTH', publishedAt: null, discoveredAt: new Date('2026-12-22T04:00:00Z'), listings: [lever, himalayas], ...over };
     return { ...job, matchReasons: scoreDeterministically({ source: job.source, url: job.canonicalUrl, title: job.title, company: job.company, location: 'Remote', description: 'Cypress' }, loadProfile()) };
   };
   it('puts every job in one email with exact links', () => {
-    const { subject, html, text } = renderDigest([alert(), alert({ id: '3', title: 'SDET' })]);
+    const { subject, html, text } = renderDigest([alert(), alert({ id: '3', title: 'SDET' })], { USD: 1, PHP: 60 }, loadProfile());
     expect(subject).toBe('[JobRadar] 2 new matches, top: QA Engineer at Binance');
     for (const body of [html, text]) for (const part of [lever.applyUrl!, lever.listingUrl, himalayas.listingUrl, 'SDET']) expect(body).toContain(part);
     expect(text).toContain('Employer based in: Not stated');
+    expect(text).toContain('Pay: USD 1,800 to 2,150 a month, about ₱108K to ₱129K a month. Below your target');
   });
   it('escapes listing text and keeps the subject on one line', () => {
-    const { subject, html } = renderDigest([alert({ title: 'QA <script>alert(1)</script>\nBcc: x' })]);
+    const { subject, html } = renderDigest([alert({ title: 'QA <script>alert(1)</script>\nBcc: x' })], null, loadProfile());
     expect(html).not.toContain('<script>');
     expect(subject).not.toContain('\n');
     expect(subject.startsWith('[JobRadar] ')).toBe(true);

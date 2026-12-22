@@ -1,6 +1,7 @@
 import type { JobSource, Prisma } from '../generated/prisma/client';
 import { matchVersion, scoreJob } from './matching';
 import { prisma } from './prisma';
+import { findPay } from './pay';
 import type { NormalizedJob } from './types';
 import { canonicalizeUrl } from './url';
 
@@ -28,7 +29,7 @@ export function findDuplicate<T extends Candidate>(job: { title: string; company
 async function loadCandidates(now: Date) {
   const rows = await prisma.job.findMany({
     where: { isActive: true, lastSeenAt: { gte: new Date(now.getTime() - MERGE_WINDOW_DAYS * 86_400_000) } },
-    select: { id: true, title: true, company: true, source: true, firstSeenAt: true, matchScore: true, matchVersion: true, notifiedAt: true, expiresAt: true, applicationStatus: true, statusChangedAt: true, listings: { select: { source: { select: { provider: true } } } } }
+    select: { id: true, title: true, company: true, source: true, firstSeenAt: true, matchScore: true, matchVersion: true, notifiedAt: true, expiresAt: true, applicationStatus: true, statusChangedAt: true, salaryCurrency: true, listings: { select: { source: { select: { provider: true } } } } }
   });
   return rows.map(({ listings, ...row }) => ({ ...row, providers: listings.map(l => l.source.provider) }));
 }
@@ -36,10 +37,17 @@ async function loadCandidates(now: Date) {
 /** A job expires only once every listing has. A listing without an expiry never does. */
 const laterExpiry = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : null);
 
+/** Left out when not stated, so a site without pay never erases what another site gave. */
+function payFields(job: NormalizedJob) {
+  const pay = job.pay ?? findPay(job.description);
+  return pay ? { salaryMin: pay.min, salaryMax: pay.max, salaryCurrency: pay.currency, salaryPeriod: pay.period } : {};
+}
+
 /** Fields that describe the job itself, taken from the listing that scored best. */
 async function describe(job: NormalizedJob) {
   const match = await scoreJob(job);
   return {
+    ...payFields(job),
     title: job.title, company: job.company, location: job.location ?? null, workplaceType: job.workplaceType ?? null, employmentType: job.employmentType ?? null,
     description: job.description, matchScore: match.score, matchSummary: match.summary, matchReasons: match, matchVersion: matchVersion()
   };
@@ -76,9 +84,14 @@ export async function ingest(source: JobSource, jobs: NormalizedJob[], now: Date
       rescored.push(item.externalId);
       const details = await describe(item.job);
       const pending = rewrite.get(job.id);
-      if (!replaces(details, pending ?? job)) return;
+      if (!replaces(details, pending ?? job)) {
+        // A lower-scoring site can still be the only one that states pay.
+        if (pending) rewrite.set(job.id, { ...payFields(item.job), ...pending });
+        else if (details.salaryCurrency) await prisma.job.updateMany({ where: { id: job.id, salaryCurrency: null }, data: payFields(item.job) });
+        return;
+      }
       // Most stored jobs are not QA roles and score the same as before, so skip rewriting them.
-      if (!pending && details.matchScore === job.matchScore && details.matchReasons.breakdown.title === 0) unchanged.push(job.id);
+      if (!pending && details.matchScore === job.matchScore && details.matchReasons.breakdown.title === 0 && !details.salaryCurrency) unchanged.push(job.id);
       else rewrite.set(job.id, details);
     };
     for (const item of items) {
@@ -102,7 +115,7 @@ export async function ingest(source: JobSource, jobs: NormalizedJob[], now: Date
         const notifiedAt = duplicate.notifiedAt ?? own?.notifiedAt ?? null;
         // Never lose what you decided about either copy.
         const { applicationStatus, statusChangedAt } = duplicate.applicationStatus || !own ? duplicate : own;
-        await prisma.job.update({ where: { id: duplicate.id }, data: { ...(better ? details : {}), notifiedAt, applicationStatus, statusChangedAt, expiresAt: laterExpiry(duplicate.expiresAt, item.job.expiresAt ?? null) } });
+        await prisma.job.update({ where: { id: duplicate.id }, data: { ...(better ? details : duplicate.salaryCurrency ? {} : payFields(item.job)), notifiedAt, applicationStatus, statusChangedAt, expiresAt: laterExpiry(duplicate.expiresAt, item.job.expiresAt ?? null) } });
         // Stored separately before merging existed. Kept for history, hidden from the dashboard.
         if (own) await prisma.job.update({ where: { id: own.id }, data: { isActive: false } });
         if (better) Object.assign(duplicate, { matchScore: details.matchScore, matchVersion: details.matchVersion });
