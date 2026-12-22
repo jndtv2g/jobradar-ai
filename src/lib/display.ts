@@ -4,8 +4,29 @@ import type { MatchResult, Shift } from './types';
 export const alertScore = () => Number(process.env.MIN_ALERT_SCORE || 70);
 export const PAGE_SIZE = 30;
 
-/** Five rings, filled one per full 20 points. */
-export const filledRings = (score: number) => Math.max(0, Math.min(5, Math.floor(score / 20)));
+/** A small stable number for a piece of text, so colors and positions never jump around. */
+export function hashOf(text: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  // Mix thoroughly (MurmurHash3's last step): IDs that differ only at the end would otherwise land close together.
+  hash = Math.imul(hash ^ (hash >>> 16), 2246822507);
+  hash = Math.imul(hash ^ (hash >>> 13), 3266489909);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
+
+/** Where a match sits on the radar, in percent. 100 is near the center and 70 near the edge. `turn` runs from 0 to 1, clockwise from the top. */
+export function blipPosition(id: string, score: number): { x: number; y: number; turn: number } {
+  const hash = hashOf(id), turn = (hash % 3600) / 3600, spread = ((hash >>> 12) % 100) / 100;
+  const distance = 9 + ((100 - Math.max(70, Math.min(100, score))) / 30) * 30 + spread * 7, angle = turn * 2 * Math.PI;
+  return { x: Math.round((50 + distance * Math.sin(angle)) * 100) / 100, y: Math.round((50 - distance * Math.cos(angle)) * 100) / 100, turn };
+}
+
+export function timeAgo(date: Date, now: Date): string {
+  const minutes = Math.max(0, Math.round((now.getTime() - date.getTime()) / 60_000));
+  if (minutes < 1) return 'just now';
+  const [value, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [Math.round(minutes / 60), 'hour'] : [Math.round(minutes / 1440), 'day'];
+  return `${value} ${unit}${value === 1 ? '' : 's'} ago`;
+}
 
 /** Up to two letters standing in for a company logo. */
 export function initials(company: string): string {
