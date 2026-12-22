@@ -8,12 +8,12 @@ Updated 2026-12-22. Update this after each meaningful task.
 |---|---|---|
 | #2 to #5 | Scoring, source registry, combined email, docs | Merged |
 | #6, #7 | `.env` fix; Task A: one entry per job across sites, with application links | Merged |
-| Level rule | Base to senior roles only; stored jobs re-scored when rules or profile change | Open |
-| Dashboard | Dark card layout, job details, search, sources and scan history | Open, builds on the level rule |
+| #8, #9 | Base to senior roles only, re-scoring, new dashboard | Merged |
+| Deployment | Sign-in, scan lock, retries, background scans | Open |
 
 The hosted database (Neon, Singapore) is set up with 25 sources. The first real scan stored 1,452 jobs and sent one email with 40 matches through Resend.
 
-Latest checks: lint, type check, build and 123 tests pass. Each database upgrade was rehearsed on temporary Postgres with live listings.
+Latest checks: lint, type check, build and 144 tests pass. Each database upgrade was rehearsed on temporary Postgres with live listings.
 
 ## Not tested yet
 
@@ -26,5 +26,6 @@ Live OpenAI calls.
 
 ## Next
 
-1. Choose a free host for scans every 15 minutes, with a lock against overlapping scans, retries for failed fetches, and sign-in for the dashboard.
+1. Deploy to Vercel and schedule scans with cron-job.org (steps in the README).
 2. Upgrade Next.js 16 and Prisma 7 together, replacing Dependabot's #1.
+3. Track saved, applied and interviewing jobs.

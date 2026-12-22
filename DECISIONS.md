@@ -23,3 +23,7 @@
 **HiringCafe detail:** its [documentation](https://hiringcafe.com/documentation/hiringcafe-claude-connector) and terms pages blocked automated reading, so the row above comes from search excerpts, not the pages themselves. Unconfirmed: whether an unattended server may call it, whether results may be stored and emailed, rate limits, and returned fields. No request was made to its server.
 
 **Third-party scrapers** of LinkedIn, Indeed or HiringCafe are not used.
+
+## Hosting (2026-12-22)
+
+Vercel's free plan plus cron-job.org. Vercel's free scheduler runs once a day, and GitHub Actions' free allowance does not cover a private repository every 15 minutes and would not host the dashboard.

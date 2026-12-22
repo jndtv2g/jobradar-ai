@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { getJson } from '../http';
 import type { FetchResult, JobSource, NormalizedJob } from '../types';
 
 // Only the fields we read. Unknown fields are ignored, so providers can add more.
@@ -16,12 +17,6 @@ const AshbyAddress = z.object({ postalAddress: z.object({ addressCountry: option
 const AshbyPlace = z.object({ location: optional, address: AshbyAddress });
 const AshbyJob = AshbyPlace.extend({ id: text, jobUrl: link.optional(), applyUrl: link, title: text, secondaryLocations: z.array(AshbyPlace).nullish(), workplaceType: optional, employmentType: optional, descriptionHtml: optional, descriptionPlain: optional, publishedAt: optional, isListed: z.boolean().optional() });
 const HimalayasJob = z.object({ guid: link, applicationLink: link, title: text, companyName: text, employmentType: optional, locationRestrictions: z.array(z.string()).nullish(), timezoneRestrictions: z.array(z.number()).nullish(), description: optional, expiryDate: z.number().nullish() });
-
-async function getJson(url: string): Promise<unknown> {
-  const response = await fetch(url, { headers: { 'user-agent': 'JobRadarAI/0.1 (+personal job discovery)' }, signal: AbortSignal.timeout(20000), cache: 'no-store' });
-  if (!response.ok) throw new Error(`Source request failed (${response.status}): ${url}`);
-  return response.json();
-}
 
 /** Validates each listing on its own, so one malformed job does not hide the rest of the board. */
 function normalize<T>(items: unknown[], schema: z.ZodType<T>, toJob: (item: T) => NormalizedJob): FetchResult {

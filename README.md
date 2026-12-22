@@ -45,7 +45,7 @@ curl -X POST http://localhost:3000/api/cron/scan \
 Invoke-RestMethod -Method Post http://localhost:3000/api/cron/scan -Headers @{ Authorization = "Bearer YOUR_CRON_SECRET" }
 ```
 
-Open http://localhost:3000 for the dashboard: **Jobs** (matches, near misses worth checking, and everything found), **Sources** and **Scans**. It has no sign-in yet, so do not expose it publicly.
+Open http://localhost:3000 for the dashboard: **Jobs** (matches, near misses worth checking, and everything found), **Sources** and **Scans**.
 
 ## Job sources
 
@@ -90,13 +90,23 @@ Set these in `.env`:
 
 Until email is configured, matches are stored but not sent, and the first email will include them if they are still listed.
 
-## Schedule every 15 minutes
+## Deploy with scans every 15 minutes
 
-Configure your hosting provider's cron scheduler to send a POST request to `/api/cron/scan` every 15 minutes and include the bearer secret. Do not rely on a developer laptop staying awake. The endpoint is intentionally protected by `CRON_SECRET`.
+Both services are free. Vercel hosts the app, and [cron-job.org](https://cron-job.org) triggers the scans, because Vercel's free scheduler runs only once a day.
+
+1. **Database:** run `npm run db:migrate` whenever a release adds a migration. Vercel does not do this.
+2. **Vercel:** import the GitHub repository and add these **Production** environment variables before deploying: `DATABASE_URL`, `CRON_SECRET`, `DASHBOARD_PASSWORD`, `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`. Add any `PROFILE_*` or `MIN_ALERT_SCORE` values you changed.
+3. **cron-job.org:** create a job for `https://<your-app>.vercel.app/api/cron/scan`, every 15 minutes, method `POST`, with the header `Authorization: Bearer <CRON_SECRET>`.
+
+The scan endpoint replies at once and works in the background, since cron-job.org stops waiting after 30 seconds. Check the **Scans** page for results. Only one scan runs at a time; if one is killed, the next can start within 6 minutes.
+
+### Sign-in
+
+The deployed dashboard needs `DASHBOARD_PASSWORD` (at least 12 characters). Without it the site refuses to open. Sessions last 30 days, and changing the password signs everyone out. Failed attempts are slowed down but not locked out, so use a long random password. Local development needs no password unless you set one.
 
 ## Matching behavior
 
-1. The scanner fetches each enabled source that is due. One failing source does not stop the others.
+1. The scanner fetches each enabled source that is due, retrying timeouts, rate limits and server errors up to twice. One failing source does not stop the others.
 2. It normalizes records and removes known tracking parameters, fragments and trailing slashes from URLs for deduplication. Other query parameters are kept because they can identify the job (for example `?gh_jid=123`).
 3. New jobs get a rule-based score out of 100: title (30), skills (30), Philippines eligibility (20), workplace (10) and experience (10), plus 5 for contractor roles, plus 5 if the listing says the employer or client is in a country from `PROFILE_EMPLOYER_COUNTRIES`, and minus 5 if US time zones are mentioned. The breakdown, scoring version, reasons and concerns are stored with the job.
 4. If `OPENAI_API_KEY` is set, AI refines the score and wording for plausible jobs. It cannot override a rejection, and its eligibility claims must quote the listing. API failures fall back to the rules.
@@ -145,10 +155,9 @@ JobRadar's own discovery time is stored separately. A 15-minute scan cannot guar
 - The same job on two sites is only recognized if the title and company match.
 - Application links are not checked, so one may be out of date.
 - Most listings do not say where the employer is based, so that boost is rare.
-- Add retry/backoff and a lock against overlapping scans.
+- Application status, such as saved or applied, is not tracked yet.
 - Add status reconciliation so previously active listings can be marked closed when absent from a complete source response.
-- Add user authentication before exposing the dashboard publicly.
-- Add application tracking, filters and editable candidate profile in the UI.
+- The profile can only be changed through environment variables.
 - Add integration tests with mocked provider responses and email delivery.
 
 ## Checks

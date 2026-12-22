@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { JobSource as SourceRow } from '@prisma/client';
 import { z } from 'zod';
 import { emailConfigured, sendDigest } from './email';
@@ -62,9 +63,23 @@ async function sendAlerts(now: Date, errors: string[]): Promise<number> {
   return pending.length;
 }
 
-export async function runScan() {
-  const now = new Date();
-  const run = await prisma.scanRun.create({ data: { startedAt: now } });
+/** Longer than the 5 minutes a scan may run, so a live scan never loses its lock. */
+const LOCK_MS = 6 * 60_000;
+const LOCK_ID = 1;
+
+/** Takes the lock and records a new scan, or returns null if another scan is running. */
+export async function startScan(): Promise<{ id: string; now: Date } | null> {
+  const now = new Date(), id = randomUUID();
+  await prisma.scanLock.createMany({ data: { id: LOCK_ID, holder: '', expiresAt: new Date(0) }, skipDuplicates: true });
+  // One atomic update, so only one of two simultaneous scans can win.
+  const { count } = await prisma.scanLock.updateMany({ where: { id: LOCK_ID, expiresAt: { lte: now } }, data: { holder: id, expiresAt: new Date(now.getTime() + LOCK_MS) } });
+  if (!count) return null;
+  await prisma.scanRun.updateMany({ where: { status: 'RUNNING' }, data: { status: 'FAILED', finishedAt: now, errorMessage: 'Interrupted before it finished' } });
+  await prisma.scanRun.create({ data: { id, startedAt: now } });
+  return { id, now };
+}
+
+export async function finishScan({ id, now }: { id: string; now: Date }) {
   const errors: string[] = [];
   try {
     await importEnvSources();
@@ -72,17 +87,19 @@ export async function runScan() {
     const totals = { sourcesChecked: queue.length, jobsFound: 0, jobsNew: 0, alertsSent: 0 };
     await Promise.all(Array.from({ length: SOURCE_CONCURRENCY }, async () => {
       for (let source = queue.shift(); source; source = queue.shift()) {
-        const result = await scanSource(source, run.id, now);
+        const result = await scanSource(source, id, now);
         totals.jobsFound += result.found;
         totals.jobsNew += result.added;
         if (result.error) errors.push(result.error);
       }
     }));
     totals.alertsSent = await sendAlerts(now, errors);
-    await prisma.scanRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), status: errors.length ? 'PARTIAL' : 'SUCCESS', ...totals, errorMessage: errors.join('\n') || null } });
-    return { runId: run.id, ...totals, errors };
+    await prisma.scanRun.update({ where: { id }, data: { finishedAt: new Date(), status: errors.length ? 'PARTIAL' : 'SUCCESS', ...totals, errorMessage: errors.join('\n') || null } });
+    return { runId: id, ...totals, errors };
   } catch (error) {
-    await prisma.scanRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), status: 'FAILED', errorMessage: message(error) } });
+    await prisma.scanRun.update({ where: { id }, data: { finishedAt: new Date(), status: 'FAILED', errorMessage: message(error) } });
     throw error;
+  } finally {
+    await prisma.scanLock.updateMany({ where: { id: LOCK_ID, holder: id }, data: { expiresAt: new Date(0) } });
   }
 }

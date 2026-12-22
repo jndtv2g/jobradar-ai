@@ -133,3 +133,11 @@ model SourceJob {
   @@index([externalId])
   @@index([jobId])
 }
+
+/// A single row that stops two scans from running at once.
+model ScanLock {
+  id        Int      @id
+  holder    String
+  /// The lock frees itself after this, in case a scan is killed.
+  expiresAt DateTime
+}
