@@ -5,7 +5,9 @@ const PATHS = {
   scans: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4 4',
   open: 'M7 17 17 7M8 7h9v9',
-  back: 'M15 5l-7 7 7 7'
+  back: 'M15 5l-7 7 7 7',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 3v2M12 19v2M5.600 5.600 7 7M17 17l1.400 1.400M3 12h2M19 12h2M5.600 18.400 7 17M17 7l1.400-1.400',
+  moon: 'M21 12.800A9 9 0 1 1 11.200 3a7 7 0 0 0 9.800 9.800Z'
 };
 export type IconName = keyof typeof PATHS;
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
