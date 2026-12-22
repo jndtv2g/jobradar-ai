@@ -7,9 +7,9 @@ Updated 2026-12-22. Update this after each meaningful task.
 | PR | What | State |
 |---|---|---|
 | (on `main`) | Working baseline: builds, lints, tested | Merged |
-| #2 | Philippines eligibility and weighted scoring; remote required, contractor preferred | Open |
-| #3 | Source registry, Himalayas search, 25 starter sources, migrations | Open, builds on #2 |
-| #4 | One email per scan, employer-country boost | Open, builds on #3 |
+| #2 | Philippines eligibility and weighted scoring; remote required, contractor preferred | Merged |
+| #3 | Source registry, Himalayas search, 25 starter sources, migrations | Merged |
+| #4 | One email per scan, employer-country boost | Merged |
 
 Latest checks on #4: lint, type check, build and 86 tests pass. A full scan ran on temporary Postgres with a fake mail server.
 
@@ -19,10 +19,9 @@ Hosted database, real email delivery, live OpenAI calls.
 
 ## Waiting on the owner
 
-1. Merge #2, #3 and #4, in that order.
-2. Create a hosted Postgres database and a Resend account, and fill in `.env`.
-3. Approve or change [Task A](TASKS/A-application-routing.md).
-4. Check HiringCafe's terms (see [DECISIONS.md](DECISIONS.md)).
+1. Create a hosted Postgres database and a Resend account, and fill in `.env`.
+2. Approve or change [Task A](TASKS/A-application-routing.md).
+3. Check HiringCafe's terms (see [DECISIONS.md](DECISIONS.md)).
 
 ## Next
 
