@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { JobSource as SourceRow } from '@prisma/client';
 import { z } from 'zod';
 import { emailConfigured, sendDigest } from './email';
+import { matchVersion } from './matching';
 import { ingest } from './ingest';
 import { withListings } from './links';
 import { prisma } from './prisma';
@@ -83,7 +84,10 @@ export async function finishScan({ id, now }: { id: string; now: Date }) {
   const errors: string[] = [];
   try {
     await importEnvSources();
-    const queue = (await prisma.jobSource.findMany({ where: { enabled: true } })).filter(source => isDue(source, now));
+    // When the rules or profile change, check sources now instead of leaving old scores up for an hour.
+    // Only listings still up at the last check count: a removed one could never be refreshed.
+    const outdated = new Map((await prisma.sourceJob.groupBy({ by: ['sourceId'], where: { OR: [{ matchVersion: null }, { matchVersion: { not: matchVersion() } }] }, _max: { lastSeenAt: true } })).map(g => [g.sourceId, g._max.lastSeenAt]));
+    const queue = (await prisma.jobSource.findMany({ where: { enabled: true } })).filter(source => isDue(source, now) || (outdated.get(source.id) ?? 0) >= (source.lastCheckedAt ?? now));
     const totals = { sourcesChecked: queue.length, jobsFound: 0, jobsNew: 0, alertsSent: 0 };
     await Promise.all(Array.from({ length: SOURCE_CONCURRENCY }, async () => {
       for (let source = queue.shift(); source; source = queue.shift()) {

@@ -1,10 +1,11 @@
 import { assessEligibility } from './eligibility';
 import { findEmployer } from './employer';
 import type { Profile } from './profile';
+import { findSchedule } from './shift';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-7';
+export const SCORING_VERSION = 'rules-8';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */
@@ -148,8 +149,11 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   const employerPoints = employer?.preferred ? EMPLOYER_COUNTRY_BONUS : 0;
   if (employer?.preferred) reasons.push(`Employer or client in ${employer.country}, which you prefer`);
 
+  const hours = findSchedule(job);
   let schedule = 0;
-  if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
+  if (hours) {
+    if (hours.shifts.every(s => s === 'NIGHT')) { schedule = -5; concerns.push(`Night shift in the Philippines${hours.hours ? `: ${hours.hours}` : ''}`); }
+  } else if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
   if (/part[- ]?time|intern|temporary/i.test(job.employmentType ?? '')) concerns.push(`Employment type: ${job.employmentType}`);
 
   const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0, level !== null);
@@ -157,7 +161,7 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   const eligibilityText = { ELIGIBLE: 'open to the Philippines', UNKNOWN: 'Philippines eligibility unconfirmed', INELIGIBLE: 'not open to the Philippines' }[eligibility.status];
   return {
     score, summary: `${title ? 'QA-related role' : 'Not a QA role'}, ${eligibilityText}, ${found.length} of your skills mentioned.`,
-    reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility, employer,
+    reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility, employer, schedule: hours, shifts: hours?.shifts ?? [],
     breakdown: { title, skills, eligibility: eligibilityPoints, workplace, experience, employment, employer: employerPoints, schedule, cap },
     version: SCORING_VERSION, evaluatedBy: 'rules'
   };
