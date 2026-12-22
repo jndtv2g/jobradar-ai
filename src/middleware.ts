@@ -1,19 +1,15 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { isValidSession, SESSION_COOKIE, sessionSecret } from './lib/session';
+import { checkAccess, SESSION_COOKIE } from './lib/session';
 
 /** Everything needs a sign-in except these. The scan endpoint checks its own secret. */
 const PUBLIC = new Set(['/login', '/api/login', '/api/cron/scan', '/icon.svg']);
 
 export async function middleware(request: NextRequest) {
   if (PUBLIC.has(request.nextUrl.pathname)) return NextResponse.next();
-  const secret = sessionSecret();
-  if (!secret) {
-    // Convenient on your own machine, but never open to the internet.
-    if (process.env.NODE_ENV === 'development' && !process.env.DASHBOARD_PASSWORD) return NextResponse.next();
-    return new NextResponse('Sign-in is not set up. Set CRON_SECRET and a DASHBOARD_PASSWORD of at least 12 characters.', { status: 503 });
-  }
-  if (await isValidSession(request.cookies.get(SESSION_COOKIE)?.value, secret)) return NextResponse.next();
+  const access = await checkAccess(request.cookies.get(SESSION_COOKIE)?.value);
+  if (access === 'allowed') return NextResponse.next();
+  if (access === 'not-set-up') return new NextResponse('Sign-in is not set up. Set CRON_SECRET and a DASHBOARD_PASSWORD of at least 12 characters.', { status: 503 });
   return NextResponse.redirect(new URL('/login', request.url));
 }
 

@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icons';
+import { StatusSelect } from '@/components/status-select';
 import { Logo, Score } from '@/components/ui';
-import { ELIGIBILITY, manilaTime, matchOf, shiftLabel } from '@/lib/display';
+import { ELIGIBILITY, isClosed, manilaTime, matchOf, shiftLabel } from '@/lib/display';
 import { jobLinks, withListings } from '@/lib/links';
 import { prisma } from '@/lib/prisma';
 
@@ -18,12 +19,14 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
     ...(match?.schedule ? [['Hours in the listing', match.schedule.evidence] as [string, string]] : []),
     ['Employer based in', match?.employer?.country ?? 'Not stated'],
     ['Found', manilaTime(job.discoveredAt)], ['Published', job.publishedAt ? manilaTime(job.publishedAt) : 'Not stated'],
+    ...(job.applicationStatus && job.statusChangedAt ? [['Status changed', manilaTime(job.statusChangedAt)] as [string, string]] : []),
     ['Emailed', job.notifiedAt ? manilaTime(job.notifiedAt) : 'No']
   ];
   return <article className="detail">
     <Link href="/" className="back"><Icon name="back" size={16} />All jobs</Link>
     <header className="card-head"><Logo company={job.company} /><div className="names"><span>{job.company}</span><h1>{job.title}</h1></div><Score score={job.matchScore ?? 0} /></header>
-    <div className="actions">{jobLinks(job).map((link, i) => <a key={link.url} className={i === 0 ? 'primary' : 'secondary'} href={link.url} target="_blank" rel="noreferrer">{link.label}</a>)}</div>
+    {isClosed(job) && <p className="warn" role="status"><strong>This listing has closed.</strong> The link may no longer work.</p>}
+    <div className="actions"><StatusSelect jobId={job.id} title={job.title} status={job.applicationStatus} />{jobLinks(job).map((link, i) => <a key={link.url} className={i === 0 ? 'primary' : 'secondary'} href={link.url} target="_blank" rel="noreferrer">{link.label}</a>)}</div>
     <div className="columns">
       <section className="box"><h2>Why it matched</h2><ul>{match?.reasons.map(r => <li key={r}>{r}</li>)}</ul></section>
       <section className="box"><h2>Check before applying</h2>{match?.concerns.length ? <ul>{match.concerns.map(c => <li key={c}>{c}</li>)}</ul> : <p className="muted">Nothing flagged.</p>}</section>

@@ -45,7 +45,7 @@ curl -X POST http://localhost:3000/api/cron/scan \
 Invoke-RestMethod -Method Post http://localhost:3000/api/cron/scan -Headers @{ Authorization = "Bearer YOUR_CRON_SECRET" }
 ```
 
-Open http://localhost:3000 for the dashboard: **Jobs** (matches, near misses worth checking, and everything found), **Sources** and **Scans**.
+Open http://localhost:3000 for the dashboard: **Jobs** (matches, near misses worth checking, jobs you are tracking, and everything found), **Sources** and **Scans**.
 
 ## Job sources
 
@@ -122,6 +122,18 @@ A job found on several sites is one entry with a link to each. If the sites disa
 | Greenhouse | The listing page includes the form |
 | Himalayas | Not stated, so only the listing is linked |
 
+### Tracking applications
+
+Set a status on any job: Saved, Applied, Interviewing, Offer, Rejected or Not interested. It then moves from **Matches** to **My jobs** and is no longer emailed. Choose **Stop tracking** to undo.
+
+### Closed jobs
+
+Closed jobs are hidden, except those you track, which are marked **Listing closed**. They reappear if the listing returns.
+
+- **Greenhouse, Lever and Ashby:** a job closes when it is missing from a complete check at least 40 minutes after it was last seen.
+- **Himalayas:** a job missing from searches for 2.5 hours is looked up by itself, and closes only if Himalayas says it is gone.
+- A job on several sites closes only when all of them drop it. A failed or incomplete check never closes anything.
+
 ### Shifts in Philippine time
 
 Working hours are converted to PH time and can be filtered on the dashboard:
@@ -171,8 +183,6 @@ JobRadar's own discovery time is stored separately. A 15-minute scan cannot guar
 - The same job on two sites is only recognized if the title and company match.
 - Application links are not checked, so one may be out of date.
 - Most listings do not say where the employer is based, so that boost is rare.
-- Application status, such as saved or applied, is not tracked yet.
-- Add status reconciliation so previously active listings can be marked closed when absent from a complete source response.
 - The profile can only be changed through environment variables.
 - Add integration tests with mocked provider responses and email delivery.
 

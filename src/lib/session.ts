@@ -20,6 +20,16 @@ export async function createSession(secret: string, now = Date.now()): Promise<s
   return `${expires}.${toHex(await crypto.subtle.sign('HMAC', await hmacKey(secret), encoder.encode(expires)))}`;
 }
 
+export type Access = 'allowed' | 'sign-in' | 'not-set-up';
+
+/** The one rule for who may see or change anything. */
+export async function checkAccess(token: string | undefined): Promise<Access> {
+  const secret = sessionSecret();
+  if (secret) return await isValidSession(token, secret) ? 'allowed' : 'sign-in';
+  // Convenient on your own machine, but never open to the internet.
+  return process.env.NODE_ENV === 'development' && !process.env.DASHBOARD_PASSWORD ? 'allowed' : 'not-set-up';
+}
+
 export async function isValidSession(token: string | undefined, secret: string, now = Date.now()): Promise<boolean> {
   const [, expires, signature] = /^(\d{1,15})\.([0-9a-f]{64})$/.exec(token ?? '') ?? [];
   if (!expires || Number(expires) <= now) return false;

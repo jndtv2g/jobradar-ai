@@ -8,9 +8,9 @@ import type { Listing } from '../src/lib/links';
 import { loadProfile } from '../src/lib/profile';
 import { scoreDeterministically } from '../src/lib/scoring';
 
-const lever: Listing = { listingUrl: 'https://jobs.lever.co/x/1', applyUrl: 'https://jobs.lever.co/x/1/apply', applyMethod: 'EMPLOYER_SITE', expiresAt: null, source: { provider: 'lever' } };
-const himalayas: Listing = { listingUrl: 'https://himalayas.app/x?utm_source=api', applyUrl: null, applyMethod: 'UNKNOWN', expiresAt: null, source: { provider: 'himalayas' } };
-const greenhouse: Listing = { listingUrl: 'https://job-boards.greenhouse.io/x/jobs/1', applyUrl: null, applyMethod: 'EMPLOYER_SITE', expiresAt: null, source: { provider: 'greenhouse' } };
+const lever: Listing = { listingUrl: 'https://jobs.lever.co/x/1', applyUrl: 'https://jobs.lever.co/x/1/apply', applyMethod: 'EMPLOYER_SITE', expiresAt: null, closedAt: null, source: { provider: 'lever' } };
+const himalayas: Listing = { listingUrl: 'https://himalayas.app/x?utm_source=api', applyUrl: null, applyMethod: 'UNKNOWN', expiresAt: null, closedAt: null, source: { provider: 'himalayas' } };
+const greenhouse: Listing = { listingUrl: 'https://job-boards.greenhouse.io/x/jobs/1', applyUrl: null, applyMethod: 'EMPLOYER_SITE', expiresAt: null, closedAt: null, source: { provider: 'greenhouse' } };
 const base = { canonicalUrl: 'https://example.com/1', applyUrl: null, source: 'lever' };
 
 describe('job links', () => {
@@ -28,6 +28,7 @@ describe('job links', () => {
   it('shows one link when several searches found the same listing, and hides expired ones', () => {
     expect(jobLinks({ ...base, listings: [himalayas, himalayas] })).toHaveLength(1);
     expect(jobLinks({ ...base, listings: [{ ...himalayas, expiresAt: new Date(0) }, greenhouse] })).toHaveLength(1);
+    expect(jobLinks({ ...base, listings: [{ ...himalayas, closedAt: new Date() }, greenhouse] })).toHaveLength(1);
   });
   it('falls back to the stored link for jobs saved before listings existed', () => {
     expect(jobLinks({ ...base, listings: [] })).toEqual([{ label: 'View on Lever', url: base.canonicalUrl }]);
