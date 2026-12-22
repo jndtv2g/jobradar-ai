@@ -88,6 +88,28 @@ describe('rule-based scoring', () => {
   it('recognizes manual testing roles', () => {
     expect(score({ title: 'Test Analyst', location: 'Philippines', description: 'Write test cases and run regression testing.' })).toMatchObject({ skillsFound: ['Manual testing'], breakdown: { title: 30, cap: 100 } });
   });
+  it.each<[string, string | null, boolean]>([
+    ['Day Shift (Australia-based client) Monday to Friday', 'Australia', true],
+    ['We need a QA Engineer for our U.S. client in retail', 'United States', true],
+    ['Our client is a well-established UK-based digital retail and financial services organization', 'United Kingdom', true],
+    ['Alpaca is a US-headquartered leader in brokerage', 'United States', true],
+    ['We are headquartered in Berlin, Germany', 'Europe', true],
+    ['We are based in Singapore', 'Singapore', true],
+    ['An India-based company', 'India', false],
+    ['A Philippines-based company', 'Philippines', false],
+    ['You will support US-based clients', null, false],
+    ['Join us, a company that cares', null, false],
+    ['Must work US business hours', null, false],
+    ['Australian Eastern Daylight Time business hours', null, false],
+    ['A great remote team', null, false]
+  ])('reads the employer country from "%s"', (description, country, preferred) => {
+    const { employer, breakdown } = score({ description });
+    expect(employer?.country ?? null).toBe(country);
+    expect(breakdown.employer > 0).toBe(preferred);
+  });
+  it('does not make a country-restricted job eligible because the employer is preferred', () => {
+    expect(score({ location: 'Remote - US only', description: `${STACK} We are a US-based company.` }).score).toBeLessThan(ALERT);
+  });
   it('never alerts on a non-QA role', () => {
     expect(score({ title: 'Senior Backend Engineer', location: 'Philippines' }).score).toBeLessThan(ALERT);
   });

@@ -74,7 +74,21 @@ The starter list in `prisma/sources.json` was chosen on 2026-12-22 by checking l
 
 ## Email
 
-Set `RESEND_API_KEY`, `ALERT_EMAIL_TO`, and `ALERT_EMAIL_FROM`. Resend requires a verified sending domain for production use. Until email is configured, the scanner still stores matches and logs that email was skipped.
+Each scan sends at most one email, listing every new match with the best first. A job found on several sources appears once, with a link to each. If sending fails, the matches are retried when their source is next checked. An email lists up to 40 jobs, and the rest follow later.
+
+Set these in `.env`:
+
+| Setting | Value |
+|---|---|
+| `RESEND_API_KEY` | From your [Resend](https://resend.com) account |
+| `ALERT_EMAIL_TO` | Where alerts go |
+| `ALERT_EMAIL_FROM` | `JobRadar AI <onboarding@resend.dev>`, or an address on a domain you verified |
+
+**Without your own domain:** `onboarding@resend.dev` can only send to the address you signed up to Resend with, so sign up with the inbox that should receive alerts. Resend describes this as [for testing](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain); verify a domain if delivery becomes unreliable.
+
+**Sorting in Gmail:** search for `subject:"[JobRadar]"`, choose **Show search options**, then **Create filter**, and apply a label. Skip "archive" if you still want alerts in your inbox.
+
+Until email is configured, matches are stored but not sent, and the first email will include them if they are still listed.
 
 ## Schedule every 15 minutes
 
@@ -84,9 +98,9 @@ Configure your hosting provider's cron scheduler to send a POST request to `/api
 
 1. The scanner fetches each enabled source that is due. One failing source does not stop the others.
 2. It normalizes records and removes known tracking parameters, fragments and trailing slashes from URLs for deduplication. Other query parameters are kept because they can identify the job (for example `?gh_jid=123`).
-3. New jobs get a rule-based score out of 100: title (30), skills (30), Philippines eligibility (20), workplace (10) and experience (10), plus 5 for contractor roles and minus 5 if US time zones are mentioned. The breakdown, scoring version, reasons and concerns are stored with the job.
+3. New jobs get a rule-based score out of 100: title (30), skills (30), Philippines eligibility (20), workplace (10) and experience (10), plus 5 for contractor roles, plus 5 if the listing says the employer or client is in a country from `PROFILE_EMPLOYER_COUNTRIES`, and minus 5 if US time zones are mentioned. The breakdown, scoring version, reasons and concerns are stored with the job.
 4. If `OPENAI_API_KEY` is set, AI refines the score and wording for plausible jobs. It cannot override a rejection, and its eligibility claims must quote the listing. API failures fall back to the rules.
-5. Jobs meeting `MIN_ALERT_SCORE` are emailed on first discovery. If email is unconfigured or fails, later scans retry while the job is still listed. A crash between sending and recording can still cause a duplicate.
+5. Jobs meeting `MIN_ALERT_SCORE` go into one email per scan. A repeat of the same email after a crash is dropped by Resend, unless the list of matches has changed.
 
 ### Philippines eligibility
 
@@ -118,8 +132,8 @@ JobRadar's own discovery time is stored separately. A 15-minute scan cannot guar
 ## Current MVP limitations / next steps
 
 - It does not search LinkedIn or the whole internet.
-- The same job on two sources is stored, and alerted, twice.
-- Each match is a separate email, so the first scan can send dozens.
+- The same job on two sources is stored twice, though emailed once. Matching needs the same title and company.
+- Most listings do not say where the employer is based, so that boost is rare.
 - Add retry/backoff and a lock against overlapping scans.
 - Add status reconciliation so previously active listings can be marked closed when absent from a complete source response.
 - Add user authentication before exposing the dashboard publicly.

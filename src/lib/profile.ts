@@ -21,6 +21,7 @@ export function loadProfile() {
     years: number(env.PROFILE_YEARS_EXPERIENCE, 7),
     location: env.PROFILE_LOCATION || 'Philippines',
     workMode: env.PROFILE_WORK_MODE || 'Remote preferred',
+    employerCountries: (env.PROFILE_EMPLOYER_COUNTRIES || 'US,EU,UK,AU,NZ,CA,SG').split(',').map(c => c.trim().toUpperCase()).filter(Boolean),
     skills: parseSkills(env.PROFILE_SKILLS || DEFAULT_SKILLS),
     minSalaryPhpMonthly: number(env.PROFILE_MIN_SALARY_PHP, 135000),
     maxSalaryPhpMonthly: number(env.PROFILE_MAX_SALARY_PHP, 185000)

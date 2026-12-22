@@ -1,11 +1,12 @@
 import type { JobSource as SourceRow } from '@prisma/client';
 import { z } from 'zod';
-import { sendJobAlert } from './email';
+import { alreadySent, groupDuplicates } from './alerts';
+import { emailConfigured, sendDigest } from './email';
 import { scoreJob } from './matching';
 import { prisma } from './prisma';
 import { fetchBoard } from './providers';
 import { isDue, SourceSchema, toRow } from './sources';
-import type { JobSource, MatchResult, NormalizedJob } from './types';
+import type { JobSource, NormalizedJob } from './types';
 import { canonicalizeUrl } from './url';
 
 const SOURCE_CONCURRENCY = 4;
@@ -63,21 +64,27 @@ async function scanSource(source: SourceRow, scanRunId: string, now: Date) {
   return { found, added, error: error && `${source.provider}/${source.board}: ${error}` };
 }
 
-/** Emails every unsent match seen in this scan. Unsent ones are retried whenever their source is next checked. */
+/** Keeps the email under Gmail's clipping limit. The rest go out when their source is next checked. */
+const MAX_PER_EMAIL = 40;
+
+/**
+ * Sends one email with every unsent match seen in this scan, and returns how many jobs it listed.
+ * If sending fails, jobs stay unsent and are retried when their source is next checked.
+ */
 async function sendAlerts(now: Date, errors: string[]): Promise<number> {
+  if (!emailConfigured()) { console.warn('Email not configured; skipping alerts.'); return 0; }
   const pending = await prisma.job.findMany({
     where: { notifiedAt: null, lastSeenAt: { gte: now }, matchScore: { gte: Number(process.env.MIN_ALERT_SCORE || 70) }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-    orderBy: { matchScore: 'desc' }
+    orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'asc' }]
   });
-  let sent = 0;
-  for (const job of pending) {
-    try {
-      if (!await sendJobAlert(job, job.matchReasons as unknown as MatchResult)) break; // Email is not configured.
-      await prisma.job.update({ where: { id: job.id }, data: { notifiedAt: new Date() } });
-      sent++;
-    } catch (error) { errors.push(`email for ${job.canonicalUrl}: ${message(error)}`); }
-  }
-  return sent;
+  if (!pending.length) return 0;
+  const sent = await prisma.job.findMany({ where: { notifiedAt: { not: null } }, select: { title: true, company: true, source: true } });
+  const groups = groupDuplicates(pending.filter(job => !alreadySent(job, sent))).slice(0, MAX_PER_EMAIL);
+  if (!groups.length) return 0;
+  try { await sendDigest(groups); }
+  catch (error) { errors.push(`alert email: ${message(error)}`); return 0; }
+  await prisma.job.updateMany({ where: { id: { in: groups.flat().map(job => job.id) } }, data: { notifiedAt: new Date() } });
+  return groups.length;
 }
 
 export async function runScan() {

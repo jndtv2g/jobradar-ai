@@ -1,9 +1,10 @@
 import { assessEligibility } from './eligibility';
+import { findEmployer } from './employer';
 import type { Profile } from './profile';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-4';
+export const SCORING_VERSION = 'rules-5';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */
@@ -17,6 +18,7 @@ const REMOTE_UNCONFIRMED_CAP = 60;
 /** "QA" also names call-center, manufacturing and content-review work, which mentions no testing skills. */
 const NO_SKILLS_CAP = 60;
 const CONTRACTOR_BONUS = 5;
+const EMPLOYER_COUNTRY_BONUS = 5;
 
 export type Workplace = 'remote' | 'hybrid' | 'onsite' | 'unknown';
 export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['status'], workplace: Workplace, hasSkills: boolean): number {
@@ -132,17 +134,21 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   const employment = isContractor(job) ? CONTRACTOR_BONUS : 0;
   if (employment) reasons.push('Contractor role, which you prefer');
 
+  const employer = findEmployer(job.description, profile.employerCountries);
+  const employerPoints = employer?.preferred ? EMPLOYER_COUNTRY_BONUS : 0;
+  if (employer?.preferred) reasons.push(`Employer or client in ${employer.country}, which you prefer`);
+
   let schedule = 0;
   if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
   if (/part[- ]?time|intern|temporary/i.test(job.employmentType ?? '')) concerns.push(`Employment type: ${job.employmentType}`);
 
   const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0);
-  const score = Math.max(0, Math.min(cap, title + skills + eligibilityPoints + workplace + experience + employment + schedule));
+  const score = Math.max(0, Math.min(cap, title + skills + eligibilityPoints + workplace + experience + employment + employerPoints + schedule));
   const eligibilityText = { ELIGIBLE: 'open to the Philippines', UNKNOWN: 'Philippines eligibility unconfirmed', INELIGIBLE: 'not open to the Philippines' }[eligibility.status];
   return {
     score, summary: `${title ? 'QA-related role' : 'Not a QA role'}, ${eligibilityText}, ${found.length} of your skills mentioned.`,
-    reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility,
-    breakdown: { title, skills, eligibility: eligibilityPoints, workplace, experience, employment, schedule, cap },
+    reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility, employer,
+    breakdown: { title, skills, eligibility: eligibilityPoints, workplace, experience, employment, employer: employerPoints, schedule, cap },
     version: SCORING_VERSION, evaluatedBy: 'rules'
   };
 }
