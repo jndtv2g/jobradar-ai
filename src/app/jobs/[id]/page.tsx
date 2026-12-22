@@ -1,0 +1,33 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Icon } from '@/components/icons';
+import { Logo, Score } from '@/components/ui';
+import { ELIGIBILITY, manilaTime, matchOf } from '@/lib/display';
+import { jobLinks, withListings } from '@/lib/links';
+import { prisma } from '@/lib/prisma';
+
+export const dynamic = 'force-dynamic';
+
+export default async function JobDetail({ params }: { params: Promise<{ id: string }> }) {
+  const job = await prisma.job.findUnique({ where: { id: (await params).id }, include: withListings });
+  if (!job) notFound();
+  const match = matchOf(job), eligibility = ELIGIBILITY[match?.eligibility?.status ?? 'UNKNOWN'];
+  const facts: [string, string][] = [
+    ['Location', job.location ?? 'Not stated'], ['Type', job.employmentType ?? 'Not stated'],
+    ['Employer based in', match?.employer?.country ?? 'Not stated'],
+    ['Found', manilaTime(job.discoveredAt)], ['Published', job.publishedAt ? manilaTime(job.publishedAt) : 'Not stated'],
+    ['Emailed', job.notifiedAt ? manilaTime(job.notifiedAt) : 'No']
+  ];
+  return <article className="detail">
+    <Link href="/" className="back"><Icon name="back" size={16} />All jobs</Link>
+    <header className="card-head"><Logo company={job.company} /><div className="names"><span>{job.company}</span><h1>{job.title}</h1></div><Score score={job.matchScore ?? 0} /></header>
+    <div className="actions">{jobLinks(job).map((link, i) => <a key={link.url} className={i === 0 ? 'primary' : 'secondary'} href={link.url} target="_blank" rel="noreferrer">{link.label}</a>)}</div>
+    <div className="columns">
+      <section className="box"><h2>Why it matched</h2><ul>{match?.reasons.map(r => <li key={r}>{r}</li>)}</ul></section>
+      <section className="box"><h2>Check before applying</h2>{match?.concerns.length ? <ul>{match.concerns.map(c => <li key={c}>{c}</li>)}</ul> : <p className="muted">Nothing flagged.</p>}</section>
+      <section className="box"><h2>Can you apply from the Philippines?</h2><p><strong className={eligibility.tone}>{eligibility.label}.</strong> {match?.eligibility?.reason}</p>{match?.eligibility?.evidence && <blockquote>{match.eligibility.evidence}</blockquote>}</section>
+      <section className="box"><h2>Details</h2><dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
+    </div>
+    <section className="box"><h2>Description</h2><p className="description">{job.description || 'No description provided.'}</p></section>
+  </article>;
+}

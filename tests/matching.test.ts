@@ -146,6 +146,13 @@ describe('rule-based scoring', () => {
     vi.stubEnv('PROFILE_YEARS_EXPERIENCE', '8');
     expect(matchVersion()).not.toBe(before);
   });
+  it('does not mistake blockchain smart contracts for contractor work', () => {
+    expect(score({ title: 'Smart Contract QA Engineer', employmentType: 'Full-time' }).breakdown.employment).toBe(0);
+    expect(score({ title: 'QA Engineer (Contract)' }).breakdown.employment).toBeGreaterThan(0);
+  });
+  it.each(['Working Hours: U.S. Business Hours', 'Must overlap with US hours', 'Based on EST'])('flags US hours in "%s"', description => {
+    expect(score({ description }).breakdown.schedule).toBeLessThan(0);
+  });
   it('parses skill weights', () => {
     expect(parseSkills('Katalon:3, SQL')).toEqual([{ name: 'Katalon', weight: 3 }, { name: 'SQL', weight: 1 }]);
   });

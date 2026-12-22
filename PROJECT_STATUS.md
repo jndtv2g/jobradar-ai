@@ -9,10 +9,11 @@ Updated 2026-12-22. Update this after each meaningful task.
 | #2 to #5 | Scoring, source registry, combined email, docs | Merged |
 | #6, #7 | `.env` fix; Task A: one entry per job across sites, with application links | Merged |
 | Level rule | Base to senior roles only; stored jobs re-scored when rules or profile change | Open |
+| Dashboard | Dark card layout, job details, search, sources and scan history | Open, builds on the level rule |
 
 The hosted database (Neon, Singapore) is set up with 25 sources. The first real scan stored 1,452 jobs and sent one email with 40 matches through Resend.
 
-Latest checks: lint, type check, build and 114 tests pass. Each database upgrade was rehearsed on temporary Postgres with live listings.
+Latest checks: lint, type check, build and 123 tests pass. Each database upgrade was rehearsed on temporary Postgres with live listings.
 
 ## Not tested yet
 

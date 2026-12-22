@@ -45,7 +45,7 @@ curl -X POST http://localhost:3000/api/cron/scan \
 Invoke-RestMethod -Method Post http://localhost:3000/api/cron/scan -Headers @{ Authorization = "Bearer YOUR_CRON_SECRET" }
 ```
 
-Open http://localhost:3000 for the dashboard.
+Open http://localhost:3000 for the dashboard: **Jobs** (matches, near misses worth checking, and everything found), **Sources** and **Scans**. It has no sign-in yet, so do not expose it publicly.
 
 ## Job sources
 
