@@ -120,9 +120,9 @@ A job found on several sites is one entry with a link to each. If the sites disa
 | Unknown | Not stated, conflicting, or only "Remote" or "APAC" | Partial points and a warning |
 | Ineligible | Only other countries are listed, or applicants must be based or authorized elsewhere | Capped at 30 |
 
-Remote work is a hard requirement: hybrid and on-site jobs are capped at 40, and jobs that do not say are capped at 60. Non-QA titles are capped at 50, and QA titles that mention none of your skills at 60. All of these fall below the default alert cutoff of 70.
+Remote work is a hard requirement: hybrid and on-site jobs are capped at 40, and jobs that do not say are capped at 60. Non-QA titles are capped at 50, and QA titles that mention none of your skills at 60. Only base to senior roles qualify: titles with junior, associate, lead, principal, staff, manager or similar are capped at 40, unless they also name your level, as in "Senior/Lead". All of these fall below the default alert cutoff of 70.
 
- These rules read English text and are specific to the Philippines; changing `PROFILE_LOCATION` does not change them. Salary is not scored yet. Existing jobs are not re-scored when the rules or your profile change.
+ These rules read English text and are specific to the Philippines; changing `PROFILE_LOCATION` does not change them. Salary is not scored yet. When the rules or your profile change, stored jobs are re-scored the next time their source is checked.
 
 Set skill strength with an optional weight, for example `PROFILE_SKILLS="Katalon:3,SQL"`.
 

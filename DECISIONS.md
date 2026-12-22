@@ -3,6 +3,7 @@
 ## Product (from the owner, 2026-12-22)
 
 - Remote work is a hard requirement. Independent contractor is preferred.
+- Target base to senior roles only. No junior, associate, lead, principal or managerial roles. Staff is also excluded, as it sits above senior.
 - Preferred employer or client countries: US, EU, UK, Australia, New Zealand, Canada, Singapore. This is a boost, never a filter, because most listings do not state it.
 - The owner works from the Philippines, so jobs limited to residents of other countries are rejected.
 - Alerts go to a personal Gmail, as one email per scan.
