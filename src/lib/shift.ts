@@ -49,7 +49,14 @@ function toHour(hour: string, minute: string | undefined, mark: string): number 
   return (h % 12) + (afternoon ? 12 : 0) + m / 60;
 }
 
-type Found = { shift: Shift; start: number; end: number; exact: boolean; evidence: string };
+type Found = { shift: Shift; start: number; end: number; exact: boolean; overlapOnly: boolean; evidence: string };
+
+/** "4 hours overlap with EST" is partial. "Full overlap" or "8 hours overlap" is the whole shift. */
+const FULL_OVERLAP = /\b(?:full|complete|entire|100%|(?:[6-9]|1[0-2])\+?[- ]hours?)\b[^.!?]{0,30}\boverlap|\boverlap\w*\b[^.!?]{0,15}\b(?:fully|completely|entirely)\b/i;
+const isPartialOverlap = (text: string) => /\boverlap/i.test(text) && !FULL_OVERLAP.test(text);
+
+/** A shift worked entirely at night in the Philippines. Rotating shifts and a choice of shifts do not count. */
+export const isNightShift = (schedule: Schedule | null) => schedule !== null && !schedule.overlapOnly && schedule.shifts.every(shift => shift === 'NIGHT');
 
 function readRanges(text: string, philippinesOnly: boolean): Found[] {
   return [...text.matchAll(RANGE)].flatMap(match => {
@@ -66,7 +73,7 @@ function readRanges(text: string, philippinesOnly: boolean): Found[] {
     const zone = findZone(after) ?? findZone(before);
     if (!zone && !philippinesOnly) return [];
     const move = PH_OFFSET - (zone?.offset ?? PH_OFFSET);
-    return [{ shift: shiftAt(start + move), start: start + move, end: end + move, exact: zone ? Boolean(zone.exact) : true, evidence: (before.slice(-25) + whole + after.slice(0, 20)).trim() }];
+    return [{ shift: shiftAt(start + move), start: start + move, end: end + move, exact: zone ? Boolean(zone.exact) : true, overlapOnly: isPartialOverlap(before + whole + after), evidence: (before.slice(-25) + whole + after.slice(0, 20)).trim() }];
   });
 }
 
@@ -87,7 +94,7 @@ function readZoneHours(sentences: string[], philippinesOnly: boolean): Found | u
       if (!HOURS_WORDS.test(near) || !WORKING_WORDS.test(near) || NOT_YOUR_HOURS.test(near)) continue;
       if (philippinesOnly && match[0] === 'PST' && !US_CONTEXT.test(sentence)) continue;
       const start = 9 + PH_OFFSET - offset;
-      return { shift: shiftAt(start), start, end: start + 8, exact: Boolean(exact), evidence: near.trim() };
+      return { shift: shiftAt(start), start, end: start + 8, exact: Boolean(exact), overlapOnly: isPartialOverlap(near), evidence: near.trim() };
     }
   }
 }
@@ -108,12 +115,12 @@ export function findSchedule(job: Pick<NormalizedJob, 'location' | 'locations' |
   const sentences = job.description.replace(/\bU\.S\.(?:A\.)?/g, 'US').replace(/\bU\.K\./g, 'UK').split(/(?<=[.!?])\s+|\s*[•\n]\s*/);
   const found = ranges[0] ?? readZoneHours(sentences, philippinesOnly);
   if (found) {
-    const shifts = [...new Set((ranges.length ? ranges : [found]).map(r => r.shift))];
-    return { shifts, hours: `${found.exact ? '' : 'about '}${clock(found.start)} to ${clock(found.end)}`, evidence: found.evidence };
+    const stated = ranges.length ? ranges : [found], overlapOnly = stated.every(r => r.overlapOnly);
+    return { shifts: [...new Set(stated.map(r => r.shift))], overlapOnly, hours: `${overlapOnly ? 'some overlap with ' : ''}${found.exact ? '' : 'about '}${clock(found.start)} to ${clock(found.end)}`, evidence: found.evidence };
   }
   for (const { pattern, shifts } of NAMED) {
     const match = pattern.exec(job.description);
-    if (match) return { shifts, hours: null, evidence: job.description.slice(Math.max(0, match.index - 25), match.index + match[0].length + 25).trim() };
+    if (match) return { shifts, hours: null, overlapOnly: false, evidence: job.description.slice(Math.max(0, match.index - 25), match.index + match[0].length + 25).trim() };
   }
   return null;
 }

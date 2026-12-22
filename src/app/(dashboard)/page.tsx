@@ -8,7 +8,7 @@ import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 const CHIPS = 3;
-const HINTS: Partial<Record<ShiftFilter, string>> = { morning: 'Starts 4 to 11 AM', mid: 'Starts 11 AM to 7 PM', night: 'Starts 7 PM to 4 AM', unstated: 'The listing does not say' };
+const HINTS: Partial<Record<ShiftFilter, string>> = { morning: 'Starts 4 to 11 AM', mid: 'Starts 11 AM to 7 PM', night: 'Starts 7 PM to 4 AM. Full night shifts are only under All jobs', unstated: 'The listing does not say' };
 
 export default async function Jobs({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const search = parseSearch(await searchParams), now = new Date();
@@ -33,7 +33,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Rec
       </form>
     </div>
     <nav className="shifts" aria-label="Shift in Philippine time"><span className="muted">Shift (PH time)</span>{(Object.keys(SHIFT_FILTERS) as ShiftFilter[]).map(shift => <Link key={shift} href={searchHref(search, { shift })} aria-current={shift === search.shift ? 'true' : undefined} title={HINTS[shift]}>{SHIFT_FILTERS[shift]}</Link>)}</nav>
-    {jobs.length === 0 ? <div className="empty"><strong>No jobs here.</strong><p>{search.q || search.contract || search.shift !== 'any' ? 'Try a different search or turn off a filter. Many listings do not state their hours, so check Not stated too.' : 'New jobs appear after the next scan.'}</p></div> : <ul className="grid">{jobs.map(job => {
+    {jobs.length === 0 ? <div className="empty"><strong>No jobs here.</strong><p>{search.q || search.contract || search.shift !== 'any' ? 'Try a different search or turn off a filter. Many listings do not state their hours, and night shifts are only under All jobs.' : 'New jobs appear after the next scan.'}</p></div> : <ul className="grid">{jobs.map(job => {
       const match = matchOf(job), [link] = jobLinks(job, now), skills = match?.skillsFound ?? [];
       const eligibility = ELIGIBILITY[match?.eligibility?.status ?? 'UNKNOWN'];
       return <li key={job.id} className="card">

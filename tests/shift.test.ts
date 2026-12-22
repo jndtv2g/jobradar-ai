@@ -13,7 +13,6 @@ describe('findSchedule', () => {
     ['Hours: 9 to 5pm CST', 'NIGHT', 'about 11 PM to 7 AM'],
     ['Working Hours: U.S. Business Hours About the Role', 'NIGHT', 'about 10 PM to 6 AM'],
     ['Schedule: Standard US business hours', 'NIGHT', 'about 10 PM to 6 AM'],
-    ['You need a 4 hour overlap with Eastern time zone.', 'NIGHT', 'about 10 PM to 6 AM'],
     ['Work 9am-5pm CET.', 'MID', 'about 4 PM to 12 AM'],
     ['Must work UK business hours.', 'MID', 'about 5 PM to 1 AM'],
     ['Dayshift (Australian Eastern Daylight Time business hours)', 'MORNING', 'about 7 AM to 3 PM'],
@@ -36,6 +35,12 @@ describe('findSchedule', () => {
   it.each(['Embed shift-left practices in QA', 'Handle end-of-shift reports', 'Our team works across US time zones', 'For instance, this may mean Central Standard Time (CST) working hours', 'We serve US clients', 'A QA Engineer for our U.S. client in consulting', 'Work schedule: Regular shift', 'Deliver to fixed schedules', 'Support a 24x7 environment, including on-call', 'Generous flexible time off', 'Lead a team in your time zone', 'Candidates in Middle Eastern timezones for this shift', 'Webinar 1 PM to 2 PM EST', 'Flexibility with working hours is essential', 'Work with us and grow', 'We are a central European company'])('ignores "%s"', text => {
     expect(read(text)).toBeNull();
   });
+  it.each([
+    ['You need a 4 hour overlap with Eastern time zone.', true], ['Reasonable overlap with US business hours', true], ['Overlap 9 AM to 1 PM EST', true],
+    ['Full overlap with US business hours', false], ['8 hours overlap with EST working hours', false], ['9 AM to 5 PM EST', false], ['Night shift', false]
+  ])('reads "%s" as overlap only: %s', (text, overlapOnly) => {
+    expect(read(text)).toMatchObject({ shifts: ['NIGHT'], overlapOnly });
+  });
   it('assumes PH time without a zone only when the job is for the Philippines alone', () => {
     expect(read('Shift: Monday-Friday, 11:00 AM-8:00 PM', 'Philippines')).toMatchObject({ shifts: ['MID'], hours: '11 AM to 8 PM' });
     expect(read('Shift: Monday-Friday, 11:00 AM-8:00 PM', 'Philippines and 9 other countries')).toBeNull();
@@ -52,9 +57,12 @@ describe('findSchedule', () => {
     expect([4, 10.5, 11, 18.5, 19, 3.5, 25].map(shiftAt)).toEqual(['MORNING', 'MORNING', 'MID', 'MID', 'NIGHT', 'NIGHT', 'NIGHT']);
   });
   it('lowers the score for night shifts only, and always stores a list', () => {
-    const score = (description: string) => scoreDeterministically({ source: 't', url: 'https://x.test', title: 'QA Engineer', company: 'X', location: 'Philippines', description }, loadProfile());
+    const score = (description: string) => scoreDeterministically({ source: 't', url: 'https://x.test', title: 'QA Engineer', company: 'X', location: 'Philippines', workplaceType: 'remote', description }, loadProfile());
     expect(score('Night shift').breakdown.schedule).toBe(-5);
     expect(score('Morning shift').breakdown.schedule).toBe(0);
+    const good = 'Cypress, API testing and SQL. ';
+    for (const night of ['Working hours: 9am - 5pm EST', 'US business hours', 'Graveyard shift']) expect(score(good + night).score).toBeLessThan(50);
+    for (const fine of ['4 hours overlap with US business hours', 'Rotating shifts', 'Work 9am-5pm CET', 'Choose 6am-3pm PHT or 10pm-7am PHT', '']) expect(score(good + fine).score).toBeGreaterThanOrEqual(70);
     expect(score('Cypress').shifts).toEqual([]);
   });
 });

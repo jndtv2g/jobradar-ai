@@ -108,7 +108,7 @@ The deployed dashboard needs `DASHBOARD_PASSWORD` (at least 12 characters). With
 
 1. The scanner fetches each enabled source that is due, retrying timeouts, rate limits and server errors up to twice. One failing source does not stop the others.
 2. It normalizes records and removes known tracking parameters, fragments and trailing slashes from URLs for deduplication. Other query parameters are kept because they can identify the job (for example `?gh_jid=123`).
-3. New jobs get a rule-based score out of 100: title (30), skills (30), Philippines eligibility (20), workplace (10) and experience (10), plus 5 for contractor roles, plus 5 if the listing says the employer or client is in a country from `PROFILE_EMPLOYER_COUNTRIES`, and minus 5 for a night shift in the Philippines, or if US time zones are mentioned without clear hours. The breakdown, scoring version, reasons and concerns are stored with the job.
+3. New jobs get a rule-based score out of 100: title (30), skills (30), Philippines eligibility (20), workplace (10) and experience (10), plus 5 for contractor roles, plus 5 if the listing says the employer or client is in a country from `PROFILE_EMPLOYER_COUNTRIES`, and minus 5 for a partial night overlap, or if US time zones are mentioned without clear hours. The breakdown, scoring version, reasons and concerns are stored with the job.
 4. If `OPENAI_API_KEY` is set, AI refines the score and wording for plausible jobs. It cannot override a rejection, and its eligibility claims must quote the listing. API failures fall back to the rules.
 5. Jobs meeting `MIN_ALERT_SCORE` go into one email per scan. A repeat of the same email after a crash is dropped by Resend, unless the list of matches has changed.
 
@@ -133,6 +133,8 @@ Working hours are converted to PH time and can be filtered on the dashboard:
 | Night | 7 PM to 4 AM | US business hours: EST, CST, MST, PST |
 | Flexible | - | "Flexible working hours" |
 | Not stated | - | Most listings |
+
+Night shifts are capped at 40, so they are never matches or emailed, and appear only under **All jobs**. The exception is a listing that asks for some overlap, such as "4 hours overlap with EST". Rotating shifts, or a choice that includes other shifts, also stay.
 
 Hours like "US business hours" are read as 9 to 5 in that zone. Zones with daylight saving are shown as "about", since they move by an hour during the year. On a Philippines-only job, "PST" is left as not stated unless US hours are clear, because it can also mean Philippine Standard Time. Hours are never guessed from the employer's country.
 

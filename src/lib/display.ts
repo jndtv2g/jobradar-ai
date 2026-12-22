@@ -25,6 +25,7 @@ export type ShiftFilter = keyof typeof SHIFT_FILTERS;
 /** Scores saved before shifts existed have no list yet. */
 export function shiftLabel(match: MatchResult | null): string {
   const shifts = match?.shifts ?? [];
+  if (match?.schedule?.overlapOnly) return `${shifts.map(s => SHIFTS[s]).join(' or ')} overlap only`;
   return shifts.length === 0 ? 'Not stated' : shifts.length >= 3 ? 'Rotating' : shifts.map(s => SHIFTS[s]).join(' or ');
 }
 

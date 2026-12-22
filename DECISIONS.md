@@ -4,6 +4,7 @@
 
 - Remote work is a hard requirement. Independent contractor is preferred.
 - Target base to senior roles only. No junior, associate, lead, principal or managerial roles. Staff is also excluded, as it sits above senior.
+- No night shifts in PH time, unless the listing only asks for a partial overlap. If a listing says nothing about hours, do not assume a shift.
 - Preferred employer or client countries: US, EU, UK, Australia, New Zealand, Canada, Singapore. This is a boost, never a filter, because most listings do not state it.
 - The owner works from the Philippines, so jobs limited to residents of other countries are rejected.
 - Alerts go to a personal Gmail, as one email per scan.

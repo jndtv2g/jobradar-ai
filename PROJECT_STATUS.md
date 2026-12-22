@@ -17,7 +17,7 @@ Live at https://jobradar-ai-mu.vercel.app, with scans every 15 minutes from cron
 
 The hosted database (Neon, Singapore) is set up with 25 sources. The first real scan stored 1,452 jobs and sent one email with 40 matches through Resend.
 
-Latest checks: lint, type check, build and 180 tests pass. Each database upgrade was rehearsed on temporary Postgres with live listings.
+Latest checks: lint, type check, build and 194 tests pass. Each database upgrade was rehearsed on temporary Postgres with live listings.
 
 ## Not tested yet
 

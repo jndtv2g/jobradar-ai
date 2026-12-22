@@ -5,6 +5,7 @@ import { supportsPhilippines } from './eligibility';
 import { loadProfile } from './profile';
 import type { Profile } from './profile';
 import { assessWorkplace, scoreCap, scoreDeterministically, SCORING_VERSION, wrongLevel } from './scoring';
+import { isNightShift } from './shift';
 import type { MatchResult, NormalizedJob } from './types';
 
 const AiSchema = z.object({
@@ -43,7 +44,7 @@ export function mergeAi(rules: MatchResult, ai: AiEvaluation, job: NormalizedJob
     if (ai.eligibility.status === 'INELIGIBLE') eligibility = { status: 'INELIGIBLE', reason: 'AI found a location restriction', evidence: quote };
     if (ai.eligibility.status === 'ELIGIBLE' && supportsPhilippines(quote)) eligibility = { status: 'ELIGIBLE', reason: 'AI found Philippines eligibility', evidence: quote };
   }
-  const cap = scoreCap(rules.breakdown.title > 0, eligibility.status, assessWorkplace(job), rules.skillsFound.length > 0, wrongLevel(job.title) !== null);
+  const cap = scoreCap(rules.breakdown.title > 0, eligibility.status, assessWorkplace(job), rules.skillsFound.length > 0, wrongLevel(job.title) !== null, isNightShift(rules.schedule));
   // Keep the rule-based eligibility warning visible unless AI resolved it.
   const concerns = eligibility.status === 'ELIGIBLE' ? ai.concerns : [...new Set([eligibility.reason, ...ai.concerns])];
   const preferences = rules.breakdown.employment + rules.breakdown.employer;
@@ -70,7 +71,7 @@ export async function scoreJob(job: NormalizedJob): Promise<MatchResult> {
   const profile = loadProfile();
   const rules = scoreDeterministically(job, profile);
   // These can never become a match, so do not pay to evaluate them.
-  if (!process.env.OPENAI_API_KEY || rules.eligibility.status === 'INELIGIBLE' || rules.breakdown.title === 0 || wrongLevel(job.title)) return rules;
+  if (!process.env.OPENAI_API_KEY || rules.eligibility.status === 'INELIGIBLE' || rules.breakdown.title === 0 || wrongLevel(job.title) || isNightShift(rules.schedule)) return rules;
   const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
   try { return mergeAi(rules, await askAi(job, profile, model), job, model); }
   catch (error) {

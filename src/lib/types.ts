@@ -16,7 +16,7 @@ export type Eligibility = { status: 'ELIGIBLE' | 'INELIGIBLE' | 'UNKNOWN'; reaso
 export type Employer = { country: string; preferred: boolean; evidence: string };
 export type Shift = 'MORNING' | 'MID' | 'NIGHT' | 'FLEXIBLE';
 /** Working hours in Philippine time. `hours` is null when only a shift name was given. */
-export type Schedule = { shifts: Shift[]; hours: string | null; evidence: string };
+export type Schedule = { shifts: Shift[]; hours: string | null; /** Only part of those hours is required. */ overlapOnly: boolean; evidence: string };
 export type MatchResult = {
   score: number; summary: string; reasons: string[]; concerns: string[]; skillsFound: string[]; missingSkills: string[];
   eligibility: Eligibility;
