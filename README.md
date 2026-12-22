@@ -14,7 +14,7 @@ A personal job-discovery system that polls public job-board endpoints, normalize
 
 ## Prerequisites
 
-- Node.js 20.9+
+- Node.js 20.12+
 - PostgreSQL 15+: either Docker (a Compose file is included) or any local/hosted instance
 - Resend account and a verified sender domain for production delivery
 - Optional OpenAI API key

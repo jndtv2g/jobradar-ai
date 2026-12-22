@@ -1,10 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { loadProfile } from '../src/lib/profile';
 import { prisma } from '../src/lib/prisma';
 import { fetchBoard } from '../src/lib/providers';
 import { scoreDeterministically } from '../src/lib/scoring';
 import { SourceSchema, toRow } from '../src/lib/sources';
+
+// Next.js loads .env by itself; a plain script must ask. Hosts set variables directly and have no file.
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 const HELP = `Manage job sources.
 
