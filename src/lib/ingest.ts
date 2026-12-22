@@ -29,7 +29,7 @@ export function findDuplicate<T extends Candidate>(job: { title: string; company
 async function loadCandidates(now: Date) {
   const rows = await prisma.job.findMany({
     where: { isActive: true, lastSeenAt: { gte: new Date(now.getTime() - MERGE_WINDOW_DAYS * 86_400_000) } },
-    select: { id: true, title: true, company: true, source: true, firstSeenAt: true, matchScore: true, matchVersion: true, notifiedAt: true, expiresAt: true, applicationStatus: true, statusChangedAt: true, salaryCurrency: true, listings: { select: { source: { select: { provider: true } } } } }
+    select: { id: true, title: true, company: true, source: true, firstSeenAt: true, matchScore: true, matchVersion: true, hasDetails: true, notifiedAt: true, expiresAt: true, applicationStatus: true, statusChangedAt: true, salaryCurrency: true, listings: { select: { source: { select: { provider: true } } } } }
   });
   return rows.map(({ listings, ...row }) => ({ ...row, providers: listings.map(l => l.source.provider) }));
 }
@@ -49,14 +49,18 @@ async function describe(job: NormalizedJob) {
   return {
     ...payFields(job),
     title: job.title, company: job.company, location: job.location ?? null, workplaceType: job.workplaceType ?? null, employmentType: job.employmentType ?? null,
-    description: job.description, matchScore: match.score, matchSummary: match.summary, matchReasons: match, matchVersion: matchVersion()
+    description: job.description, matchScore: match.score, matchSummary: match.summary, matchReasons: match, matchVersion: matchVersion(), hasDetails: !match.limited
   };
 }
 type Details = Awaited<ReturnType<typeof describe>>;
-type Scored = { id: string; matchScore: number | null; matchVersion: string | null };
+type Scored = { id: string; matchScore: number | null; matchVersion: string | null; hasDetails: boolean };
 
 /** The first listing scored under new rules replaces the old result. After that, only a better one does. */
-const replaces = (details: Details, job: Omit<Scored, 'id'>) => job.matchVersion !== details.matchVersion || (details.matchScore ?? 0) > (job.matchScore ?? 0);
+function replaces(details: Details, job: Omit<Scored, 'id'>): boolean {
+  // A full listing always beats a bare title, whichever scores higher.
+  if (details.hasDetails !== job.hasDetails) return details.hasDetails;
+  return job.matchVersion !== details.matchVersion || (details.matchScore ?? 0) > (job.matchScore ?? 0);
+}
 
 /** Stores new jobs, links known ones to this source, and marks both as seen. Returns how many jobs were new. */
 export async function ingest(source: JobSource, jobs: NormalizedJob[], now: Date): Promise<number> {
@@ -70,10 +74,10 @@ export async function ingest(source: JobSource, jobs: NormalizedJob[], now: Date
     // Another search on the same site may already have found a listing.
     const listings = await prisma.sourceJob.findMany({
       where: { externalId: { in: items.map(i => i.externalId) }, source: { provider: source.provider } },
-      select: { externalId: true, sourceId: true, expiresAt: true, matchVersion: true, job: { select: { id: true, expiresAt: true, matchScore: true, matchVersion: true } } }
+      select: { externalId: true, sourceId: true, expiresAt: true, matchVersion: true, job: { select: { id: true, expiresAt: true, matchScore: true, matchVersion: true, hasDetails: true } } }
     });
     const unlinked = items.filter(i => !listings.some(l => l.externalId === i.externalId));
-    const stored = new Map((unlinked.length ? await prisma.job.findMany({ where: { canonicalUrl: { in: unlinked.map(i => i.canonicalUrl) } }, select: { id: true, canonicalUrl: true, firstSeenAt: true, notifiedAt: true, matchScore: true, matchVersion: true, applicationStatus: true, statusChangedAt: true } }) : []).map(j => [j.canonicalUrl, j]));
+    const stored = new Map((unlinked.length ? await prisma.job.findMany({ where: { canonicalUrl: { in: unlinked.map(i => i.canonicalUrl) } }, select: { id: true, canonicalUrl: true, firstSeenAt: true, notifiedAt: true, matchScore: true, matchVersion: true, hasDetails: true, applicationStatus: true, statusChangedAt: true } }) : []).map(j => [j.canonicalUrl, j]));
 
     const jobIds = new Map<string, string>();
     const create: Prisma.JobCreateManyInput[] = [];
@@ -118,7 +122,7 @@ export async function ingest(source: JobSource, jobs: NormalizedJob[], now: Date
         await prisma.job.update({ where: { id: duplicate.id }, data: { ...(better ? details : duplicate.salaryCurrency ? {} : payFields(item.job)), notifiedAt, applicationStatus, statusChangedAt, expiresAt: laterExpiry(duplicate.expiresAt, item.job.expiresAt ?? null) } });
         // Stored separately before merging existed. Kept for history, hidden from the dashboard.
         if (own) await prisma.job.update({ where: { id: own.id }, data: { isActive: false } });
-        if (better) Object.assign(duplicate, { matchScore: details.matchScore, matchVersion: details.matchVersion });
+        if (better) Object.assign(duplicate, { matchScore: details.matchScore, matchVersion: details.matchVersion, hasDetails: details.hasDetails });
         duplicate.providers.push(source.provider);
         jobIds.set(item.externalId, duplicate.id);
       } else if (own) {

@@ -10,6 +10,7 @@ import { prisma } from './prisma';
 import { loadProfile } from './profile';
 import { loadRates, refreshRates } from './rates';
 import { fetchBoard } from './providers';
+import { linkedinConfigured } from './providers/linkedin';
 import { isDue, SourceSchema, toRow } from './sources';
 import type { JobSource } from './types';
 
@@ -19,6 +20,8 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 /** Adds JOB_SOURCES_JSON entries to the registry. Existing rows are untouched, so a disabled source stays disabled. */
 async function importEnvSources() {
   const sources = z.array(SourceSchema).parse(JSON.parse(process.env.JOB_SOURCES_JSON || '[]'));
+  // Added by itself once you set up forwarding. Turn it off on the command line like any other source.
+  if (linkedinConfigured()) sources.push(SourceSchema.parse({ provider: 'linkedin', board: 'job alerts' }));
   if (sources.length) await prisma.jobSource.createMany({ data: sources.map(toRow), skipDuplicates: true });
 }
 
@@ -30,10 +33,13 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return result;
 }
 
-async function scanSource(source: SourceRow, scanRunId: string, now: Date) {
+/** Emails are re-read a little, in case one arrived while the last scan ran. */
+const OVERLAP_MS = 60 * 60_000;
+
+async function scanSource(source: SourceRow, scanRunId: string, now: Date, startOver: boolean) {
   let found = 0, added = 0, invalid = 0, complete = false, error: string | null = null;
   try {
-    const result = await fetchBoard(source as JobSource);
+    const result = await fetchBoard(source as JobSource, startOver || !source.lastSuccessAt ? undefined : new Date(source.lastSuccessAt.getTime() - OVERLAP_MS));
     ({ invalid, complete } = result);
     found = result.jobs.length;
     added = await inTurn(() => ingest(source, result.jobs, now));
@@ -96,7 +102,7 @@ export async function finishScan({ id, now }: { id: string; now: Date }) {
     const totals = { sourcesChecked: queue.length, jobsFound: 0, jobsNew: 0, alertsSent: 0 };
     await Promise.all(Array.from({ length: SOURCE_CONCURRENCY }, async () => {
       for (let source = queue.shift(); source; source = queue.shift()) {
-        const result = await scanSource(source, id, now);
+        const result = await scanSource(source, id, now, outdated.has(source.id));
         totals.jobsFound += result.found;
         totals.jobsNew += result.added;
         if (result.error) errors.push(result.error);

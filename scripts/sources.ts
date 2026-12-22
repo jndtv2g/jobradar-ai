@@ -16,7 +16,8 @@ const HELP = `Manage job sources.
   npm run sources -- enable|disable <provider> <board>
 
 Providers: greenhouse, lever and ashby take an employer's board identifier.
-himalayas takes a search term, limited to jobs open to the Philippines.`;
+himalayas takes a search term, limited to jobs open to the Philippines.
+linkedin reads forwarded job-alert emails; the board is only a label, such as "alerts".`;
 
 const [command, provider, board, ...tags] = process.argv.slice(2);
 const target = () => {

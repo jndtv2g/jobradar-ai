@@ -5,7 +5,7 @@ import { findSchedule, isNightShift } from './shift';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-9';
+export const SCORING_VERSION = 'rules-10';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */
@@ -21,6 +21,8 @@ const NIGHT_SHIFT_CAP = 40;
 const NO_SKILLS_CAP = 60;
 /** Base to senior individual-contributor roles only. */
 const WRONG_LEVEL_CAP = 40;
+/** Skill points when the listing's text is not available: no evidence for or against. */
+const UNKNOWN_SKILLS = 12;
 const CONTRACTOR_BONUS = 5;
 const EMPLOYER_COUNTRY_BONUS = 5;
 
@@ -121,10 +123,12 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   const found = profile.skills.map(skill => ({ ...skill, need: findSkill(text, skill.name) })).filter(s => s.need);
   const required = found.filter(s => s.need === 'required'), preferred = found.filter(s => s.need === 'preferred');
   const weight = required.reduce((n, s) => n + s.weight, 0) + preferred.reduce((n, s) => n + s.weight / 2, 0);
-  const skills = Math.round(Math.min(1, weight / FULL_SKILL_WEIGHT) * MAX.skills);
+  const limited = !job.description.trim();
+  const skills = limited ? UNKNOWN_SKILLS : Math.round(Math.min(1, weight / FULL_SKILL_WEIGHT) * MAX.skills);
   if (required.length) reasons.push(`Your skills it asks for: ${required.map(s => s.name).join(', ')}`);
   if (preferred.length) reasons.push(`Your skills it lists as a plus: ${preferred.map(s => s.name).join(', ')}`);
-  if (!found.length) concerns.push('None of your listed skills are mentioned');
+  if (limited) concerns.push('Only the title, company and location are known. Open the listing to check skills, shift and pay');
+  else if (!found.length) concerns.push('None of your listed skills are mentioned');
   const known = new Set(profile.skills.map(s => s.name.toLowerCase()));
   const missingSkills = OTHER_TOOLS.filter(tool => !known.has(tool.toLowerCase()) && findSkill(text, tool) === 'required');
   if (missingSkills.length) concerns.push(`Mentioned but not in your profile: ${missingSkills.join(', ')}`);
@@ -158,12 +162,12 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   } else if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
   if (/part[- ]?time|intern|temporary/i.test(job.employmentType ?? '')) concerns.push(`Employment type: ${job.employmentType}`);
 
-  const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0, level !== null, isNightShift(hours));
+  const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0 || limited, level !== null, isNightShift(hours));
   const score = Math.max(0, Math.min(cap, title + skills + eligibilityPoints + workplace + experience + employment + employerPoints + schedule));
   const eligibilityText = { ELIGIBLE: 'open to the Philippines', UNKNOWN: 'Philippines eligibility unconfirmed', INELIGIBLE: 'not open to the Philippines' }[eligibility.status];
   return {
-    score, summary: `${title ? 'QA-related role' : 'Not a QA role'}, ${eligibilityText}, ${found.length} of your skills mentioned.`,
-    reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility, employer, schedule: hours, shifts: hours?.shifts ?? [],
+    score, summary: `${title ? 'QA-related role' : 'Not a QA role'}, ${eligibilityText}, ${limited ? 'details not available' : `${found.length} of your skills mentioned`}.`,
+    reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility, employer, schedule: hours, shifts: hours?.shifts ?? [], limited,
     breakdown: { title, skills, eligibility: eligibilityPoints, workplace, experience, employment, employer: employerPoints, schedule, cap },
     version: SCORING_VERSION, evaluatedBy: 'rules'
   };

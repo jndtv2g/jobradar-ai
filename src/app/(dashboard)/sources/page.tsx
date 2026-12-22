@@ -13,7 +13,7 @@ export default async function Sources() {
       <thead><tr><th>Site</th><th>Board or search</th><th>Status</th><th>Listings</th><th>New</th><th>Checked every</th><th>Last success</th></tr></thead>
       <tbody>{sources.map(source => {
         const run = source.runs[0];
-        const [status, tone] = !source.enabled ? ['Off', 'muted'] : source.lastError ? [`Failing: ${source.lastError}`, 'bad'] : !run ? ['Not checked yet', 'muted'] : run.complete ? ['Working', 'good'] : ['Working, some listings skipped', 'warn'];
+        const [status, tone] = !source.enabled ? ['Off', 'muted'] : source.lastError ? [`Failing: ${source.lastError}`, 'bad'] : !run ? ['Not checked yet', 'muted'] : run.complete || (source.provider === 'linkedin' && !run.jobsInvalid) ? ['Working', 'good'] : ['Working, some listings skipped', 'warn'];
         return <tr key={source.id}><td>{sourceName(source.provider)}</td><td>{source.board}</td><td className={tone}><span className="dot" />{status}</td><td>{run?.jobsFound ?? '-'}</td><td>{run?.jobsNew ?? '-'}</td><td>{source.pollIntervalMinutes} min</td><td>{source.lastSuccessAt ? manilaTime(source.lastSuccessAt) : '-'}</td></tr>;
       })}</tbody>
     </table></div>}
