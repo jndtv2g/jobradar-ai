@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { JobSource as SourceRow } from '@prisma/client';
+import type { JobSource as SourceRow } from '../generated/prisma/client';
 import { z } from 'zod';
 import { emailConfigured, sendDigest } from './email';
 import { closeFinishedJobs, closeMissingListings } from './closing';

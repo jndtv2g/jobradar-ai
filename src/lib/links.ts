@@ -1,4 +1,4 @@
-import type { Job, Prisma, SourceJob } from '@prisma/client';
+import type { Job, Prisma, SourceJob } from '../generated/prisma/client';
 import { sourceName } from './sources';
 
 export type Listing = Pick<SourceJob, 'listingUrl' | 'applyUrl' | 'applyMethod' | 'expiresAt' | 'closedAt'> & { source: { provider: string } };

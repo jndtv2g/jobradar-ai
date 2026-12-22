@@ -5,7 +5,7 @@ import { checkAccess, SESSION_COOKIE } from './lib/session';
 /** Everything needs a sign-in except these. The scan endpoint checks its own secret. */
 const PUBLIC = new Set(['/login', '/api/login', '/api/cron/scan', '/icon.svg']);
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   if (PUBLIC.has(request.nextUrl.pathname)) return NextResponse.next();
   const access = await checkAccess(request.cookies.get(SESSION_COOKIE)?.value);
   if (access === 'allowed') return NextResponse.next();

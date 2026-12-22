@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from '@prisma/client';
+import type { ApplicationStatus } from '@/generated/prisma/client';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { StatusSelect } from '@/components/status-select';

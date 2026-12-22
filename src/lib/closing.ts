@@ -1,4 +1,4 @@
-import type { JobSource } from '@prisma/client';
+import type { JobSource } from '../generated/prisma/client';
 import { prisma } from './prisma';
 
 /** Long enough to miss at least two checks, so one odd response does not close jobs. */

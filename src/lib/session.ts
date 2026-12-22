@@ -1,4 +1,4 @@
-/** Signed session cookie. Runs in middleware too, so it uses only Web Crypto. */
+/** Signed session cookie. Uses only Web Crypto, so it works in any runtime. */
 export const SESSION_COOKIE = 'jobradar_session';
 export const SESSION_DAYS = 30;
 const MIN_PASSWORD_LENGTH = 12;

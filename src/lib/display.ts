@@ -1,4 +1,4 @@
-import type { ApplicationStatus, Prisma } from '@prisma/client';
+import type { ApplicationStatus, Prisma } from '../generated/prisma/client';
 import type { MatchResult, Shift } from './types';
 
 export const alertScore = () => Number(process.env.MIN_ALERT_SCORE || 70);
