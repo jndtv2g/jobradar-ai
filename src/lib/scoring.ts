@@ -5,7 +5,7 @@ import { findSchedule, isNightShift } from './shift';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-8';
+export const SCORING_VERSION = 'rules-9';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */

@@ -6,7 +6,10 @@ import { StatusSelect } from '@/components/status-select';
 import { Logo, Score } from '@/components/ui';
 import { ELIGIBILITY, isClosed, manilaTime, matchOf, shiftLabel } from '@/lib/display';
 import { jobLinks, withListings } from '@/lib/links';
+import { comparePay, describePay, payOf } from '@/lib/pay';
 import { prisma } from '@/lib/prisma';
+import { loadProfile } from '@/lib/profile';
+import { loadRates } from '@/lib/rates';
 
 export const dynamic = 'force-dynamic';
 // Writing a kit runs as an action on this page and can take a minute or two.
@@ -15,9 +18,13 @@ export const maxDuration = 150;
 export default async function JobDetail({ params }: { params: Promise<{ id: string }> }) {
   const job = await prisma.job.findUnique({ where: { id: (await params).id }, include: withListings });
   if (!job) notFound();
+  const exchange = await loadRates(), target = loadProfile(), pay = payOf(job);
   const match = matchOf(job), eligibility = ELIGIBILITY[match?.eligibility?.status ?? 'UNKNOWN'];
   const facts: [string, string][] = [
     ['Location', job.location ?? 'Not stated'], ['Type', job.employmentType ?? 'Not stated'],
+    ['Pay', describePay(pay, comparePay(pay, exchange?.rates ?? null, target))],
+    ...(pay ? [['Your target', `₱${target.minSalaryPhpMonthly.toLocaleString('en-US')} to ${target.maxSalaryPhpMonthly.toLocaleString('en-US')} a month`] as [string, string]] : []),
+    ...(pay && pay.currency !== 'PHP' && exchange ? [['Exchange rate from', exchange.date.toLocaleDateString('en-PH', { timeZone: 'UTC', dateStyle: 'medium' })] as [string, string]] : []),
     ['Shift in PH time', match?.schedule?.hours ? `${shiftLabel(match)}, ${match.schedule.hours}` : shiftLabel(match)],
     ...(match?.schedule ? [['Hours in the listing', match.schedule.evidence] as [string, string]] : []),
     ['Employer based in', match?.employer?.country ?? 'Not stated'],

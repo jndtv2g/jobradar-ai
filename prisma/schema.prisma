@@ -29,6 +29,8 @@ model Job {
   salaryMin      Float?
   salaryMax      Float?
   salaryCurrency String?
+  /// HOUR, MONTH or YEAR.
+  salaryPeriod   String?
   matchScore     Int?
   matchSummary   String?   @db.Text
   matchReasons   Json?
@@ -181,4 +183,13 @@ model ApplicationKit {
 
   @@index([jobId, createdAt])
   @@index([createdAt])
+}
+
+/// Daily reference rates, used to show pay in pesos. A single row.
+model ExchangeRates {
+  id        Int      @id
+  /// Units of each currency per US dollar.
+  rates     Json
+  date      DateTime
+  fetchedAt DateTime
 }

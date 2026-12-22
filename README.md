@@ -149,6 +149,20 @@ Closed jobs are hidden, except those you track, which are marked **Listing close
 - **Himalayas:** a job missing from searches for 2.5 hours is looked up by itself, and closes only if Himalayas says it is gone.
 - A job on several sites closes only when all of them drop it. A failed or incomplete check never closes anything.
 
+### Pay
+
+Pay is shown as listed, then converted to pesos a month and compared with `PROFILE_MIN_SALARY_PHP` and `PROFILE_MAX_SALARY_PHP`:
+
+| Result | Meaning |
+|---|---|
+| Below your target | Even the top of the range is under your minimum |
+| Top end reaches your target | The range starts below your minimum but crosses it |
+| Within / Above your target | The range starts at or above your minimum |
+| Unclear | The figures cannot be right as listed, such as "$1,000 a year" |
+| Not stated | Most listings |
+
+Hourly pay assumes 173 hours a month and says "if full-time". Exchange rates come from [Frankfurter](https://frankfurter.dev) (European Central Bank), updated about once a day. Pay is read from the source's own fields, or from the description when it gives an amount, currency and period together. A plain "$" is taken as US dollars unless another dollar country is mentioned. Pay does not affect the match score.
+
 ### Shifts in Philippine time
 
 Working hours are converted to PH time and can be filtered on the dashboard:
@@ -175,7 +189,7 @@ Hours like "US business hours" are read as 9 to 5 in that zone. Zones with dayli
 
 Remote work is a hard requirement: hybrid and on-site jobs are capped at 40, and jobs that do not say are capped at 60. Non-QA titles are capped at 50, and QA titles that mention none of your skills at 60. Only base to senior roles qualify: titles with junior, associate, lead, principal, staff, manager or similar are capped at 40, unless they also name your level, as in "Senior/Lead". All of these fall below the default alert cutoff of 70.
 
- These rules read English text and are specific to the Philippines; changing `PROFILE_LOCATION` does not change them. Salary is not scored yet. When the rules or your profile change, the next scan checks every source and re-scores stored jobs.
+ These rules read English text and are specific to the Philippines; changing `PROFILE_LOCATION` does not change them. When the rules or your profile change, the next scan checks every source and re-scores stored jobs.
 
 Set skill strength with an optional weight, for example `PROFILE_SKILLS="Katalon:3,SQL"`.
 
