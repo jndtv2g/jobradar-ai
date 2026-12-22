@@ -3,6 +3,7 @@ import type { Job } from '@prisma/client';
 import { Resend } from 'resend';
 import { jobLinks } from './links';
 import type { Listing } from './links';
+import { shiftLabel } from './display';
 import { sourceName } from './sources';
 import type { MatchResult } from './types';
 
@@ -16,10 +17,11 @@ const manila = (date: Date) => date.toLocaleString('en-PH', { timeZone: 'Asia/Ma
 const matchOf = (job: AlertJob) => job.matchReasons as unknown as MatchResult;
 
 function facts(job: AlertJob): [string, string][] {
-  const { eligibility, employer } = matchOf(job);
+  const { eligibility, employer, schedule } = matchOf(job);
   return [
     ['Location', job.location ?? 'Not stated'],
     ['Employment', job.employmentType ?? 'Not stated'],
+    ['Shift in PH time', schedule?.hours ? `${shiftLabel(matchOf(job))}, ${schedule.hours}` : shiftLabel(matchOf(job))],
     ['Employer based in', employer ? `${employer.country} ("${employer.evidence}")` : 'Not stated'],
     ['Open to the Philippines', `${{ ELIGIBLE: 'Yes', UNKNOWN: 'Unconfirmed', INELIGIBLE: 'No' }[eligibility.status]}. ${eligibility.reason}${eligibility.evidence ? ` ("${eligibility.evidence}")` : ''}`],
     ['Found', `${manila(job.discoveredAt)} PHT`],

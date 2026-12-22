@@ -14,11 +14,18 @@ export type NormalizedJob = {
 export type Eligibility = { status: 'ELIGIBLE' | 'INELIGIBLE' | 'UNKNOWN'; reason: string; /** Text from the listing. */ evidence: string | null };
 /** Where the listing says the employer or its client is based. */
 export type Employer = { country: string; preferred: boolean; evidence: string };
+export type Shift = 'MORNING' | 'MID' | 'NIGHT' | 'FLEXIBLE';
+/** Working hours in Philippine time. `hours` is null when only a shift name was given. */
+export type Schedule = { shifts: Shift[]; hours: string | null; /** Only part of those hours is required. */ overlapOnly: boolean; evidence: string };
 export type MatchResult = {
   score: number; summary: string; reasons: string[]; concerns: string[]; skillsFound: string[]; missingSkills: string[];
   eligibility: Eligibility;
   /** Null when not stated, which is usual. */
   employer: Employer | null;
+  /** Null when not stated, which is usual. */
+  schedule: Schedule | null;
+  /** Copy of schedule.shifts, always present so it can be filtered. Empty when not stated. */
+  shifts: Shift[];
   /** Rule-based points per component, and the maximum total allowed. */
   breakdown: { title: number; skills: number; eligibility: number; workplace: number; experience: number; employment: number; employer: number; schedule: number; cap: number };
   version: string; /** 'rules' or the AI model name. */ evaluatedBy: string;

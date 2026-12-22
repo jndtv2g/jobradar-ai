@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icons';
 import { Logo, Score } from '@/components/ui';
-import { ELIGIBILITY, manilaTime, matchOf } from '@/lib/display';
+import { ELIGIBILITY, manilaTime, matchOf, shiftLabel } from '@/lib/display';
 import { jobLinks, withListings } from '@/lib/links';
 import { prisma } from '@/lib/prisma';
 
@@ -14,6 +14,8 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
   const match = matchOf(job), eligibility = ELIGIBILITY[match?.eligibility?.status ?? 'UNKNOWN'];
   const facts: [string, string][] = [
     ['Location', job.location ?? 'Not stated'], ['Type', job.employmentType ?? 'Not stated'],
+    ['Shift in PH time', match?.schedule?.hours ? `${shiftLabel(match)}, ${match.schedule.hours}` : shiftLabel(match)],
+    ...(match?.schedule ? [['Hours in the listing', match.schedule.evidence] as [string, string]] : []),
     ['Employer based in', match?.employer?.country ?? 'Not stated'],
     ['Found', manilaTime(job.discoveredAt)], ['Published', job.publishedAt ? manilaTime(job.publishedAt) : 'Not stated'],
     ['Emailed', job.notifiedAt ? manilaTime(job.notifiedAt) : 'No']

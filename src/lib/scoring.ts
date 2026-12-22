@@ -1,10 +1,11 @@
 import { assessEligibility } from './eligibility';
 import { findEmployer } from './employer';
 import type { Profile } from './profile';
+import { findSchedule, isNightShift } from './shift';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-7';
+export const SCORING_VERSION = 'rules-8';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */
@@ -15,6 +16,7 @@ const NOT_QA_CAP = 50;
 const NOT_REMOTE_CAP = 40;
 /** The listing does not say whether the job is remote: visible on the dashboard, below the alert cutoff. */
 const REMOTE_UNCONFIRMED_CAP = 60;
+const NIGHT_SHIFT_CAP = 40;
 /** "QA" also names call-center, manufacturing and content-review work, which mentions no testing skills. */
 const NO_SKILLS_CAP = 60;
 /** Base to senior individual-contributor roles only. */
@@ -23,9 +25,10 @@ const CONTRACTOR_BONUS = 5;
 const EMPLOYER_COUNTRY_BONUS = 5;
 
 export type Workplace = 'remote' | 'hybrid' | 'onsite' | 'unknown';
-export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['status'], workplace: Workplace, hasSkills: boolean, wrongLevel: boolean): number {
+export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['status'], workplace: Workplace, hasSkills: boolean, wrongLevel: boolean, nightShift: boolean): number {
   if (eligibility === 'INELIGIBLE') return INELIGIBLE_CAP;
   if (wrongLevel) return WRONG_LEVEL_CAP;
+  if (nightShift) return NIGHT_SHIFT_CAP;
   if (workplace === 'hybrid' || workplace === 'onsite') return NOT_REMOTE_CAP;
   if (!isRelevantTitle) return NOT_QA_CAP;
   if (!hasSkills) return NO_SKILLS_CAP;
@@ -148,16 +151,19 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   const employerPoints = employer?.preferred ? EMPLOYER_COUNTRY_BONUS : 0;
   if (employer?.preferred) reasons.push(`Employer or client in ${employer.country}, which you prefer`);
 
+  const hours = findSchedule(job);
   let schedule = 0;
-  if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
+  if (hours) {
+    if (hours.shifts.every(s => s === 'NIGHT')) { schedule = -5; concerns.push(`${hours.overlapOnly ? 'Partly night hours' : 'Night shift'} in the Philippines${hours.hours ? `: ${hours.hours}` : ''}`); }
+  } else if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
   if (/part[- ]?time|intern|temporary/i.test(job.employmentType ?? '')) concerns.push(`Employment type: ${job.employmentType}`);
 
-  const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0, level !== null);
+  const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0, level !== null, isNightShift(hours));
   const score = Math.max(0, Math.min(cap, title + skills + eligibilityPoints + workplace + experience + employment + employerPoints + schedule));
   const eligibilityText = { ELIGIBLE: 'open to the Philippines', UNKNOWN: 'Philippines eligibility unconfirmed', INELIGIBLE: 'not open to the Philippines' }[eligibility.status];
   return {
     score, summary: `${title ? 'QA-related role' : 'Not a QA role'}, ${eligibilityText}, ${found.length} of your skills mentioned.`,
-    reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility, employer,
+    reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility, employer, schedule: hours, shifts: hours?.shifts ?? [],
     breakdown: { title, skills, eligibility: eligibilityPoints, workplace, experience, employment, employer: employerPoints, schedule, cap },
     version: SCORING_VERSION, evaluatedBy: 'rules'
   };
