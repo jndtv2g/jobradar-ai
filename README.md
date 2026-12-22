@@ -71,9 +71,23 @@ Configure your hosting provider's cron scheduler to send a POST request to `/api
 
 1. The scanner fetches each configured board.
 2. It normalizes records and removes known tracking parameters, fragments and trailing slashes from URLs for deduplication. Other query parameters are kept because they can identify the job (for example `?gh_jid=123`).
-3. New jobs are scored. The deterministic fallback uses QA title fit, profile skill overlap, remote signals and seniority signals.
-4. If `OPENAI_API_KEY` is set, the Responses API provides a structured evaluation. API failures fall back to deterministic scoring.
+3. New jobs get a rule-based score out of 100: title (30), skills (30), Philippines eligibility (20), workplace (10) and experience (10), plus 5 for contractor roles and minus 5 if US time zones are mentioned. The breakdown, scoring version, reasons and concerns are stored with the job.
+4. If `OPENAI_API_KEY` is set, AI refines the score and wording for plausible jobs. It cannot override a rejection, and its eligibility claims must quote the listing. API failures fall back to the rules.
 5. Jobs meeting `MIN_ALERT_SCORE` are emailed on first discovery. If email is unconfigured or fails, later scans retry while the job is still listed. A crash between sending and recording can still cause a duplicate.
+
+### Philippines eligibility
+
+| Status | Meaning | Effect |
+|---|---|---|
+| Eligible | The listing names the Philippines or hires worldwide | Full points |
+| Unknown | Not stated, conflicting, or only "Remote" or "APAC" | Partial points and a warning |
+| Ineligible | Only other countries are listed, or applicants must be based or authorized elsewhere | Capped at 30 |
+
+Remote work is a hard requirement: hybrid and on-site jobs are capped at 40, and jobs that do not say are capped at 60. Non-QA titles are capped at 50. All of these fall below the default alert cutoff of 70.
+
+ These rules read English text and are specific to the Philippines; changing `PROFILE_LOCATION` does not change them. Salary is not scored yet. Existing jobs are not re-scored when the rules or your profile change.
+
+Set skill strength with an optional weight, for example `PROFILE_SKILLS="Katalon:3,SQL"`.
 
 ### Timestamp semantics
 

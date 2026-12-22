@@ -28,6 +28,12 @@ describe('fetchBoard', () => {
     respond({ jobs: [{ ...base, id: '1', isListed: true }, { ...base, id: '2', isListed: false }] });
     expect((await fetchBoard({ provider: 'ashby', board: 'x' })).map(j => j.sourceJobId)).toEqual(['1']);
   });
+  it('carries every country a listing names, so eligibility can be judged', async () => {
+    respond({ jobs: [{ id: '1', applyUrl: 'https://jobs.ashbyhq.com/x/1/application', title: 'QA', location: 'Berlin', address: { postalAddress: { addressCountry: 'Germany' } }, secondaryLocations: [{ location: 'Philippines' }] }] });
+    expect((await fetchBoard({ provider: 'ashby', board: 'x' }))[0]).toMatchObject({ location: 'Berlin, Germany', locations: ['Philippines'] });
+    respond([{ id: 'a', applyUrl: 'https://jobs.lever.co/x/a/apply', text: 'QA', country: 'US', categories: { location: 'Remote', allLocations: ['Remote'] } }]);
+    expect((await fetchBoard({ provider: 'lever', board: 'x' }))[0].location).toBe('Remote, United States');
+  });
   it('handles empty boards and rejects HTTP errors', async () => {
     respond({ jobs: [] });
     expect(await fetchBoard({ provider: 'greenhouse', board: 'x' })).toEqual([]);
