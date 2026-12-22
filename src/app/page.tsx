@@ -1,37 +1,44 @@
-import { prisma } from '@/lib/prisma';
+import Link from 'next/link';
+import { Icon } from '@/components/icons';
+import { Logo, PageTitle, Score } from '@/components/ui';
+import { ELIGIBILITY, jobFilter, manilaTime, matchOf, PAGE_SIZE, parseSearch, searchHref, VIEWS } from '@/lib/display';
+import type { View } from '@/lib/display';
 import { jobLinks, withListings } from '@/lib/links';
-import { sourceName } from '@/lib/sources';
-import type { MatchResult } from '@/lib/types';
+import { prisma } from '@/lib/prisma';
+
 export const dynamic = 'force-dynamic';
-function Eligibility({ match }: { match: MatchResult | null }) {
-  if (!match?.eligibility) return null;
-  const { status, reason, evidence } = match.eligibility;
-  return <p style={{ color: '#475569', fontSize: 14 }}>Philippines: <strong>{status.toLowerCase()}</strong>. {reason}{evidence ? <> (<q>{evidence}</q>)</> : null}</p>;
-}
-export default async function Home() {
-  const now = new Date();
-  const [jobs, latestRun, total, sources] = await Promise.all([
-    prisma.job.findMany({ where: { isActive: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'desc' }], include: withListings, take: 50 }),
+const CHIPS = 3;
+
+export default async function Jobs({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const search = parseSearch(await searchParams), now = new Date();
+  const views = Object.keys(VIEWS) as View[];
+  const [jobs, latest, ...counts] = await Promise.all([
+    prisma.job.findMany({ where: jobFilter(search, now), orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'desc' }, { id: 'asc' }], omit: { description: true }, include: withListings, take: PAGE_SIZE, skip: (search.page - 1) * PAGE_SIZE }),
     prisma.scanRun.findFirst({ orderBy: { startedAt: 'desc' } }),
-    prisma.job.count({ where: { isActive: true } }),
-    prisma.jobSource.findMany({ orderBy: [{ provider: 'asc' }, { board: 'asc' }], include: { runs: { orderBy: { startedAt: 'desc' }, take: 1 } } })
+    ...views.map(view => prisma.job.count({ where: jobFilter({ ...search, view }, now) }))
   ]);
-  return <main style={{ maxWidth: 1100, margin: '48px auto', padding: '0 24px' }}>
-    <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}><div><p style={{ color: '#64748b', marginBottom: 6 }}>PERSONAL JOB DISCOVERY</p><h1 style={{ fontSize: 36, margin: 0 }}>JobRadar AI</h1><p style={{ color: '#64748b' }}>Find relevant opportunities before they disappear.</p></div><span style={{ background: '#e7f8ed', color: '#18743b', padding: '8px 12px', borderRadius: 20 }}>MVP · Email alerts enabled when configured</span></header>
-    <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, margin: '28px 0' }}>
-      {[['Jobs discovered', total], ['Latest scan', latestRun?.status ?? 'Not run'], ['New jobs last scan', latestRun?.jobsNew ?? 0], ['Jobs emailed last scan', latestRun?.alertsSent ?? 0]].map(([label,value]) => <div key={String(label)} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 12, padding: 18 }}><div style={{ color: '#64748b', fontSize: 13 }}>{label}</div><strong style={{ fontSize: 25 }}>{value}</strong></div>)}
-    </section>
-    <h2>Recent opportunities</h2>
-    {jobs.length === 0 ? <div style={{ background: 'white', border: '1px solid #e5e7eb', padding: 24, borderRadius: 12 }}><strong>No jobs discovered yet.</strong><p>Add sources with <code>npm run sources -- seed</code>, then trigger a scan.</p></div> : <div style={{ display: 'grid', gap: 12 }}>{jobs.map(job => <article key={job.id} style={{ background: 'white', border: '1px solid #e5e7eb', padding: 18, borderRadius: 12 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div><h3 style={{ margin: '0 0 6px' }}>{job.title}</h3><div style={{ color: '#64748b' }}>{job.company} · {job.location ?? 'Location unspecified'}</div></div><strong style={{ whiteSpace: 'nowrap' }}>{job.matchScore ?? 0}/100</strong></div><p>{job.matchSummary}</p><Eligibility match={job.matchReasons as MatchResult | null} /><div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>{jobLinks(job).map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}</div><small style={{ display: 'block', color: '#64748b', marginTop: 10 }}>First discovered {job.discoveredAt.toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} PHT</small></article>)}</div>}
-    <h2>Sources</h2>
-    <p style={{ color: '#64748b' }}>JobRadar only sees jobs from these boards and searches.</p>
-    {sources.length === 0 ? <p>No sources yet.</p> : <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', background: 'white', borderCollapse: 'collapse', fontSize: 14 }}>
-      <thead><tr>{['Source', 'Status', 'Listings', 'New', 'Last success (PHT)'].map(h => <th key={h} style={{ textAlign: 'left', padding: 10, borderBottom: '1px solid #e5e7eb' }}>{h}</th>)}</tr></thead>
-      <tbody>{sources.map(s => { const run = s.runs[0]; return <tr key={s.id}>{[
-        `${sourceName(s.provider)}: ${s.board}`,
-        !s.enabled ? 'Disabled' : s.lastError ? `Failing: ${s.lastError}` : !run ? 'Not checked yet' : run.complete ? 'OK' : 'OK, some listings skipped',
-        run?.jobsFound ?? '-', run?.jobsNew ?? '-', s.lastSuccessAt?.toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) ?? '-'
-      ].map((cell, i) => <td key={i} style={{ padding: 10, borderBottom: '1px solid #f1f5f9' }}>{cell}</td>)}</tr>; })}</tbody>
-    </table></div>}
-  </main>;
+  const total = counts[views.indexOf(search.view)], pages = Math.ceil(total / PAGE_SIZE);
+
+  return <>
+    <div className="top"><PageTitle icon="jobs">Jobs</PageTitle><p className="muted">{latest ? `Last scan: ${manilaTime(latest.startedAt)}` : 'No scans yet'}</p></div>
+    <div className="toolbar">
+      <nav className="tabs" aria-label="Job lists">{views.map((view, i) => <Link key={view} href={searchHref(search, { view })} aria-current={view === search.view ? 'page' : undefined}>{VIEWS[view]} <span>{counts[i]}</span></Link>)}</nav>
+      <Link className="toggle" href={searchHref(search, { contract: !search.contract })} data-on={search.contract || undefined}>Contractor only{search.contract ? ': on' : ''}</Link>
+      <form className="search" role="search" action="/">
+        {search.view !== 'matches' && <input type="hidden" name="view" value={search.view} />}
+        {search.contract && <input type="hidden" name="contract" value="1" />}
+        <Icon name="search" /><input key={search.q} type="search" name="q" defaultValue={search.q} placeholder="Find a job or company" aria-label="Find a job or company" />
+      </form>
+    </div>
+    {jobs.length === 0 ? <div className="empty"><strong>No jobs here.</strong><p>{search.q || search.contract ? 'Try a different search or turn off the filter.' : 'New jobs appear after the next scan.'}</p></div> : <ul className="grid">{jobs.map(job => {
+      const match = matchOf(job), [link] = jobLinks(job, now), skills = match?.skillsFound ?? [];
+      const eligibility = ELIGIBILITY[match?.eligibility?.status ?? 'UNKNOWN'];
+      return <li key={job.id} className="card">
+        <div className="card-head"><Logo company={job.company} /><div className="names"><span>{job.company}</span><Link href={`/jobs/${job.id}`}>{job.title}</Link></div><a className="tile" href={link.url} target="_blank" rel="noreferrer" aria-label={`${link.label}: ${job.title}`} title={link.label}><Icon name="open" /></a></div>
+        <dl><div><dt>Match score</dt><dd><Score score={job.matchScore ?? 0} /></dd></div><div><dt>Philippines</dt><dd className={eligibility.tone}>{eligibility.label}</dd></div><div><dt>Type</dt><dd>{job.employmentType ?? 'Not stated'}</dd></div></dl>
+        <div className="chips">{skills.slice(0, CHIPS).map(skill => <span key={skill}>{skill}</span>)}{skills.length > CHIPS && <span>+{skills.length - CHIPS}</span>}{skills.length === 0 && <span className="faint">No matching skills listed</span>}</div>
+      </li>;
+    })}</ul>}
+    {pages > 1 && <nav className="pager" aria-label="Pages">{search.page > 1 ? <Link href={searchHref(search, { page: search.page - 1 })}>Previous</Link> : <span />}<span className="muted">Page {search.page} of {pages}</span>{search.page < pages ? <Link href={searchHref(search, { page: search.page + 1 })}>Next</Link> : <span />}</nav>}
+  </>;
 }

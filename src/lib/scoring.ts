@@ -4,7 +4,7 @@ import type { Profile } from './profile';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-6';
+export const SCORING_VERSION = 'rules-7';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */
@@ -43,7 +43,7 @@ const LEVEL_RANGE = new RegExp(`\\b(?:${IN_LEVEL})\\s*(?:/|\\bor\\b|\\bto\\b)\\s
 /** The level word that puts a title outside base to senior, or null. A title with no level counts as base. */
 export const wrongLevel = (title: string) => (LEVEL_RANGE.test(title) ? null : WRONG_LEVEL.exec(title)?.[0] ?? null);
 const SENIOR_TITLE = /\b(senior|sr)\b/i;
-const US_HOURS = /\b(?:EST|EDT|PST|PDT|MST|MDT|CST|CDT)\b|\b(?:ET|PT)\b (?:hours|time ?zone)|\b(?:Eastern|Pacific|Mountain|Central)(?: or \w+)? (?:[Ss]tandard )?(?:[Tt]ime ?[Zz]?one|[Tt]ime|[Hh]ours)\b|\bUS (?:business |working )?hours\b/;
+const US_HOURS = /\b(?:EST|EDT|PST|PDT|MST|MDT|CST|CDT)\b|\b(?:ET|PT)\b (?:hours|time ?zone)|\b(?:Eastern|Pacific|Mountain|Central)(?: or \w+)? (?:[Ss]tandard )?(?:[Tt]ime ?[Zz]?one|[Tt]ime|[Hh]ours)\b|\b(?:US|U\.S\.|USA|American) (?:[Bb]usiness |[Ww]orking )?[Hh]ours\b/;
 
 const word = (source: string) => new RegExp(`(?<![a-z0-9])(?:${source})(?![a-z0-9])`, 'gi');
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -96,8 +96,8 @@ export function assessWorkplace(job: NormalizedJob): Workplace {
 }
 
 /** Body text must describe this role: "independent contractor" alone also appears in legal boilerplate. */
-const CONTRACTOR_TEXT = /\b(?:as an? (?:independent )?contractor|(?:independent contractor|contractor|contract|freelance|b2b) (?:role|position|basis|agreement|engagement|opportunity)|b2b contract)\b/i;
-const isContractor = (job: NormalizedJob) => /\b(?:contract(?:or)?|freelance|b2b)\b/i.test(`${job.title} ${job.employmentType ?? ''}`) || CONTRACTOR_TEXT.test(job.description);
+const CONTRACTOR_TEXT = /\b(?:as an? (?:independent )?contractor|(?:independent contractor|contractor|(?<!smart )contract|freelance|b2b) (?:role|position|basis|agreement|engagement|opportunity)|b2b contract)\b/i;
+const isContractor = (job: NormalizedJob) => /\b(?:(?<!smart )contract(?:or)?|freelance|b2b)\b/i.test(`${job.title} ${job.employmentType ?? ''}`) || CONTRACTOR_TEXT.test(job.description);
 
 function requiredYears(text: string): number | null {
   const years = [...text.matchAll(/\b(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2})?\s*\+?\s*(?:years|yrs)\b(?=[^.!?]{0,60}\b(?:experience|qa|testing|automation)\b)/gi)].map(m => Number(m[1])).filter(n => n > 0 && n <= 20);
