@@ -28,3 +28,9 @@
 ## Hosting (2026-12-22)
 
 Vercel's free plan plus cron-job.org. Vercel's free scheduler runs once a day, and GitHub Actions' free allowance does not cover a private repository every 15 minutes and would not host the dashboard.
+
+## Applications (2026-12-22)
+
+- JobRadar drafts applications but never submits them. The owner reviews and sends each one.
+- Drafts use Claude Opus 5.6, chosen by the owner, called only when a button is pressed.
+- The resume is stored as text in the owner's database, never in this repository. The PDF is not kept.

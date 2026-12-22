@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icons';
+import { KitSection } from '@/components/kit-view';
 import { StatusSelect } from '@/components/status-select';
 import { Logo, Score } from '@/components/ui';
 import { ELIGIBILITY, isClosed, manilaTime, matchOf, shiftLabel } from '@/lib/display';
@@ -8,6 +9,8 @@ import { jobLinks, withListings } from '@/lib/links';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
+// Writing a kit runs as an action on this page and can take a minute or two.
+export const maxDuration = 150;
 
 export default async function JobDetail({ params }: { params: Promise<{ id: string }> }) {
   const job = await prisma.job.findUnique({ where: { id: (await params).id }, include: withListings });
@@ -33,6 +36,7 @@ export default async function JobDetail({ params }: { params: Promise<{ id: stri
       <section className="box"><h2>Can you apply from the Philippines?</h2><p><strong className={eligibility.tone}>{eligibility.label}.</strong> {match?.eligibility?.reason}</p>{match?.eligibility?.evidence && <blockquote>{match.eligibility.evidence}</blockquote>}</section>
       <section className="box"><h2>Details</h2><dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
     </div>
+    <KitSection jobId={job.id} />
     <section className="box"><h2>Description</h2><p className="description">{job.description || 'No description provided.'}</p></section>
   </article>;
 }
