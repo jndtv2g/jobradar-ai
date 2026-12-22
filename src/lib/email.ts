@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Job } from '@prisma/client';
+import type { Job } from '../generated/prisma/client';
 import { Resend } from 'resend';
 import { jobLinks } from './links';
 import type { Listing } from './links';

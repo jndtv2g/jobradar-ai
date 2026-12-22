@@ -14,7 +14,7 @@ A personal job-discovery system that polls public job-board endpoints, normalize
 
 ## Prerequisites
 
-- Node.js 20.12+
+- Node.js 20.19+
 - PostgreSQL 15+: either Docker (a Compose file is included) or any local/hosted instance
 - Resend account and a verified sender domain for production delivery
 - Optional OpenAI API key
@@ -26,8 +26,7 @@ cp .env.example .env
 # Edit DATABASE_URL, CRON_SECRET and email settings
 docker compose up -d   # skip if DATABASE_URL points at another PostgreSQL
 npm install
-npx prisma generate
-npm run db:migrate   # Neon: use the direct connection string for this step, not the -pooler one
+npm run db:migrate   # with Neon, switches from the pooled to the direct address by itself
 npm run sources -- seed
 npm run dev
 ```

@@ -1,5 +1,5 @@
 'use client';
-import type { ApplicationStatus } from '@prisma/client';
+import type { ApplicationStatus } from '@/generated/prisma/enums';
 import { useOptimistic, useState, useTransition } from 'react';
 import { setApplicationStatus } from '@/app/actions';
 

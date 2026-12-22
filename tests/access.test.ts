@@ -2,13 +2,13 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getJson, retryAfterMs } from '../src/lib/http';
 import { createSession, isValidSession, SESSION_COOKIE, SESSION_DAYS, sessionSecret } from '../src/lib/session';
-import { middleware } from '../src/middleware';
+import { proxy } from '../src/proxy';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('sign-in', () => {
   beforeEach(() => { vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('CRON_SECRET', 'secret'); vi.stubEnv('DASHBOARD_PASSWORD', 'a long password'); });
-  const visit = (path: string, cookie?: string) => middleware(new NextRequest(`https://x.test${path}`, cookie ? { headers: { cookie: `${SESSION_COOKIE}=${cookie}` } } : undefined));
+  const visit = (path: string, cookie?: string) => proxy(new NextRequest(`https://x.test${path}`, cookie ? { headers: { cookie: `${SESSION_COOKIE}=${cookie}` } } : undefined));
 
   it.each(['/', '/jobs/1', '/sources', '/scans', '/api/logout', '/api/new-endpoint', '/login/', '/LOGIN', '/api/cron/scan/x'])('protects %s', async path => {
     const response = await visit(path);

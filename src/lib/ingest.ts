@@ -1,4 +1,4 @@
-import type { JobSource, Prisma } from '@prisma/client';
+import type { JobSource, Prisma } from '../generated/prisma/client';
 import { matchVersion, scoreJob } from './matching';
 import { prisma } from './prisma';
 import type { NormalizedJob } from './types';
