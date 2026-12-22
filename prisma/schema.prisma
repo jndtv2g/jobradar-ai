@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Job {
+  id                 String   @id @default(cuid())
+  source             String
+  sourceJobId        String?
+  canonicalUrl       String   @unique
+  title              String
+  company            String
+  location           String?
+  workplaceType      String?
+  employmentType     String?
+  description        String   @db.Text
+  publishedAt        DateTime?
+  discoveredAt       DateTime @default(now())
+  firstSeenAt        DateTime @default(now())
+  lastSeenAt         DateTime @default(now())
+  isActive           Boolean  @default(true)
+  salaryMin          Float?
+  salaryMax          Float?
+  salaryCurrency     String?
+  matchScore         Int?
+  matchSummary       String?  @db.Text
+  matchReasons       Json?
+  notifiedAt         DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([discoveredAt])
+  @@index([matchScore])
+  @@index([source, sourceJobId])
+}
+
+model ScanRun {
+  id             String   @id @default(cuid())
+  startedAt      DateTime @default(now())
+  finishedAt     DateTime?
+  status         String   @default("RUNNING")
+  sourcesChecked Int      @default(0)
+  jobsFound      Int      @default(0)
+  jobsNew        Int      @default(0)
+  alertsSent     Int      @default(0)
+  errorMessage   String?  @db.Text
+}
