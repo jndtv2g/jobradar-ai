@@ -21,7 +21,7 @@ describe('fetchBoard', () => {
   it('normalizes Lever postings including list headings', async () => {
     respond([{ id: 'a', hostedUrl: 'https://jobs.lever.co/x/a', applyUrl: 'https://jobs.lever.co/x/a/apply', text: 'SDET', categories: { location: 'Manila', commitment: 'Contract' }, workplaceType: 'remote', description: '<div>Intro</div>', lists: [{ text: 'Requirements', content: '<li>Cypress</li>' }], additional: '' }]);
     const { jobs: [job] } = await fetchBoard({ provider: 'lever', board: 'x' });
-    expect(job).toMatchObject({ title: 'SDET', location: 'Manila', employmentType: 'Contract', workplaceType: 'remote', description: 'Intro Requirements Cypress' });
+    expect(job).toMatchObject({ title: 'SDET', location: 'Manila', employmentType: 'Contract', workplaceType: 'remote', description: 'Intro Requirements Cypress', url: 'https://jobs.lever.co/x/a', applyUrl: 'https://jobs.lever.co/x/a/apply', applyMethod: 'EMPLOYER_SITE' });
   });
   it('skips unlisted Ashby jobs', async () => {
     const base = { applyUrl: 'https://jobs.ashbyhq.com/x/1/application', title: 'QA', descriptionHtml: '<p>Hi</p>' };
@@ -51,7 +51,7 @@ describe('fetchBoard', () => {
       pages([listing], [{ ...listing, guid: `${listing.guid}-2`, locationRestrictions: [], timezoneRestrictions: [] }]);
       const { jobs, complete } = await fetchBoard({ provider: 'himalayas', board: 'qa' });
       expect(complete).toBe(true);
-      expect(jobs[0]).toMatchObject({ location: 'Philippines', applyUrl: listing.applicationLink, employmentType: 'Contractor', expiresAt: new Date(1801500615000) });
+      expect(jobs[0]).toMatchObject({ location: 'Philippines', listingUrl: listing.applicationLink, applyMethod: 'UNKNOWN', employmentType: 'Contractor', expiresAt: new Date(1801500615000) });
       expect(jobs[0].publishedAt).toBeUndefined();
       expect(jobs[1].location).toBe('Worldwide');
     });

@@ -1,18 +1,15 @@
 import type { JobSource as SourceRow } from '@prisma/client';
 import { z } from 'zod';
-import { alreadySent, groupDuplicates } from './alerts';
 import { emailConfigured, sendDigest } from './email';
-import { scoreJob } from './matching';
+import { ingest } from './ingest';
+import { withListings } from './links';
 import { prisma } from './prisma';
 import { fetchBoard } from './providers';
 import { isDue, SourceSchema, toRow } from './sources';
-import type { JobSource, NormalizedJob } from './types';
-import { canonicalizeUrl } from './url';
+import type { JobSource } from './types';
 
 const SOURCE_CONCURRENCY = 4;
-const BATCH = 500;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const chunks = <T>(items: T[]) => Array.from({ length: Math.ceil(items.length / BATCH) }, (_, i) => items.slice(i * BATCH, (i + 1) * BATCH));
 
 /** Adds JOB_SOURCES_JSON entries to the registry. Existing rows are untouched, so a disabled source stays disabled. */
 async function importEnvSources() {
@@ -20,33 +17,12 @@ async function importEnvSources() {
   if (sources.length) await prisma.jobSource.createMany({ data: sources.map(toRow), skipDuplicates: true });
 }
 
-/** Stores new jobs and marks known ones as seen. Returns how many were new. */
-async function ingest(jobs: NormalizedJob[], now: Date): Promise<number> {
-  const byUrl = new Map(jobs.map(job => [canonicalizeUrl(job.url), job]));
-  let added = 0;
-  for (const urls of chunks([...byUrl.keys()])) {
-    const existing = await prisma.job.findMany({ where: { canonicalUrl: { in: urls } }, select: { canonicalUrl: true, expiresAt: true } });
-    const known = new Set(existing.map(j => j.canonicalUrl));
-    for (const { canonicalUrl, expiresAt } of existing) {
-      const latest = byUrl.get(canonicalUrl)?.expiresAt;
-      if (latest && latest.getTime() !== expiresAt?.getTime()) await prisma.job.update({ where: { canonicalUrl }, data: { expiresAt: latest } });
-    }
-    if (known.size) await prisma.job.updateMany({ where: { canonicalUrl: { in: [...known] } }, data: { lastSeenAt: now, isActive: true } });
-    const data = [];
-    for (const canonicalUrl of urls.filter(url => !known.has(url))) {
-      const job = byUrl.get(canonicalUrl)!;
-      const match = await scoreJob(job);
-      data.push({
-        source: job.source, sourceJobId: job.sourceJobId, canonicalUrl, applyUrl: job.applyUrl, title: job.title, company: job.company,
-        location: job.location, workplaceType: job.workplaceType, employmentType: job.employmentType, description: job.description,
-        publishedAt: job.publishedAt, expiresAt: job.expiresAt, discoveredAt: now, firstSeenAt: now, lastSeenAt: now,
-        matchScore: match.score, matchSummary: match.summary, matchReasons: match
-      });
-    }
-    // Another source in this scan may have just added the same URL.
-    if (data.length) added += (await prisma.job.createMany({ data, skipDuplicates: true })).count;
-  }
-  return added;
+/** Sources are fetched in parallel but stored one at a time, so two of them cannot both create the same job. */
+let ingestQueue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const result = ingestQueue.then(work);
+  ingestQueue = result.catch(() => {});
+  return result;
 }
 
 async function scanSource(source: SourceRow, scanRunId: string, now: Date) {
@@ -55,7 +31,7 @@ async function scanSource(source: SourceRow, scanRunId: string, now: Date) {
     const result = await fetchBoard(source as JobSource);
     ({ invalid, complete } = result);
     found = result.jobs.length;
-    added = await ingest(result.jobs, now);
+    added = await inTurn(() => ingest(source, result.jobs, now));
   } catch (e) { error = message(e); complete = false; }
   await prisma.$transaction([
     prisma.sourceScanRun.create({ data: { scanRunId, sourceId: source.id, startedAt: now, finishedAt: new Date(), status: error ? 'FAILED' : 'SUCCESS', complete, jobsFound: found, jobsNew: added, jobsInvalid: invalid, errorMessage: error } }),
@@ -74,17 +50,16 @@ const MAX_PER_EMAIL = 40;
 async function sendAlerts(now: Date, errors: string[]): Promise<number> {
   if (!emailConfigured()) { console.warn('Email not configured; skipping alerts.'); return 0; }
   const pending = await prisma.job.findMany({
-    where: { notifiedAt: null, lastSeenAt: { gte: now }, matchScore: { gte: Number(process.env.MIN_ALERT_SCORE || 70) }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-    orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'asc' }]
+    where: { isActive: true, notifiedAt: null, lastSeenAt: { gte: now }, matchScore: { gte: Number(process.env.MIN_ALERT_SCORE || 70) }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+    orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'asc' }],
+    include: withListings,
+    take: MAX_PER_EMAIL
   });
   if (!pending.length) return 0;
-  const sent = await prisma.job.findMany({ where: { notifiedAt: { not: null } }, select: { title: true, company: true, source: true } });
-  const groups = groupDuplicates(pending.filter(job => !alreadySent(job, sent))).slice(0, MAX_PER_EMAIL);
-  if (!groups.length) return 0;
-  try { await sendDigest(groups); }
+  try { await sendDigest(pending); }
   catch (error) { errors.push(`alert email: ${message(error)}`); return 0; }
-  await prisma.job.updateMany({ where: { id: { in: groups.flat().map(job => job.id) } }, data: { notifiedAt: new Date() } });
-  return groups.length;
+  await prisma.job.updateMany({ where: { id: { in: pending.map(job => job.id) } }, data: { notifiedAt: new Date() } });
+  return pending.length;
 }
 
 export async function runScan() {

@@ -12,7 +12,7 @@ model Job {
   source             String
   sourceJobId        String?
   canonicalUrl       String   @unique
-  /// Link to show people, exactly as the source gave it. Some sources require it unchanged.
+  /// Legacy: a listing link, used only for jobs without SourceJob rows. New links live on SourceJob.
   applyUrl           String?
   title              String
   company            String
@@ -35,6 +35,8 @@ model Job {
   notifiedAt         DateTime?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+
+  listings           SourceJob[]
 
   @@index([lastSeenAt])
   @@index([discoveredAt])
@@ -70,6 +72,7 @@ model JobSource {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
   runs                SourceScanRun[]
+  listings            SourceJob[]
 
   @@unique([provider, board])
 }
@@ -93,4 +96,36 @@ model SourceScanRun {
 
   @@index([scanRunId])
   @@index([sourceId, startedAt])
+}
+
+enum ApplyMethod {
+  /// On the employer's own site or its hosted job board.
+  EMPLOYER_SITE
+  /// Inside the site that listed the job.
+  PLATFORM
+  /// The source does not say.
+  UNKNOWN
+}
+
+/// One job as seen on one source. A job found in several places has several rows.
+model SourceJob {
+  id          String      @id @default(cuid())
+  jobId       String
+  job         Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  sourceId    String
+  source      JobSource   @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  /// The source's own ID for the job.
+  externalId  String
+  /// Exactly as the source gave it. Some sources require it unchanged.
+  listingUrl  String
+  /// Only when the source provides one. Never guessed.
+  applyUrl    String?
+  applyMethod ApplyMethod @default(UNKNOWN)
+  expiresAt   DateTime?
+  firstSeenAt DateTime
+  lastSeenAt  DateTime
+
+  @@unique([sourceId, externalId])
+  @@index([externalId])
+  @@index([jobId])
 }
