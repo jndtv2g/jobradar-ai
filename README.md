@@ -6,6 +6,7 @@ A personal job-discovery system that polls public job-board endpoints, normalize
 
 - **Next.js + TypeScript**: dashboard and authenticated-by-secret scan endpoint.
 - **Greenhouse / Lever / Ashby**: public company job-board endpoints. Each configured board is a source; this is not a global search API.
+- **Himalayas**: public search API for remote jobs.
 - **Prisma + PostgreSQL**: job records, first-seen/discovery timestamps, scan history, scores and notification state.
 - **OpenAI Responses API**: optional structured job evaluation. Deterministic scoring remains available without an API key.
 - **Resend**: transactional email alerts.
@@ -22,11 +23,12 @@ A personal job-discovery system that polls public job-board endpoints, normalize
 
 ```bash
 cp .env.example .env
-# Edit DATABASE_URL, CRON_SECRET, JOB_SOURCES_JSON and email settings
+# Edit DATABASE_URL, CRON_SECRET and email settings
 docker compose up -d   # skip if DATABASE_URL points at another PostgreSQL
 npm install
 npx prisma generate
-npx prisma db push
+npm run db:migrate
+npm run sources -- seed
 npm run dev
 ```
 
@@ -45,19 +47,30 @@ Invoke-RestMethod -Method Post http://localhost:3000/api/cron/scan -Headers @{ A
 
 Open http://localhost:3000 for the dashboard.
 
-## Configure job boards
+## Job sources
 
-`JOB_SOURCES_JSON` is a JSON array. Example:
+Sources live in the database. JobRadar sees only the boards and searches listed there, not the whole job market.
 
-```json
-[
-  {"provider":"greenhouse","board":"example-board-token"},
-  {"provider":"lever","board":"example-company-slug"},
-  {"provider":"ashby","board":"example-board-name"}
-]
+```bash
+npm run sources -- seed                          # add the starter list
+npm run sources -- list
+npm run sources -- check greenhouse canonical    # preview a board without saving it
+npm run sources -- add greenhouse canonical hires-global
+npm run sources -- disable greenhouse canonical  # stops scanning, keeps history
 ```
 
-These identifiers are **company career-board identifiers**, not arbitrary search keywords. Start with companies that publish jobs on these platforms. Add more boards as you identify target employers.
+| Provider | What the second value means | Checked every |
+|---|---|---|
+| `greenhouse`, `lever`, `ashby` | An employer's board identifier | 15 minutes |
+| `himalayas` | A search term, limited to remote jobs open to the Philippines | 60 minutes |
+
+**Finding an employer's board:** open its careers page and follow a job link. The identifier is the part after the domain in `job-boards.greenhouse.io/<board>`, `jobs.lever.co/<board>` or `jobs.ashbyhq.com/<board>`. Then run `check`, which fails if the board does not exist and shows how many of its jobs are remote and open to the Philippines.
+
+The starter list in `prisma/sources.json` was chosen on 2026-12-22 by checking live listings, so it will age.
+
+**Himalayas terms:** credit Himalayas, keep its apply links unchanged, hide expired jobs, and do not republish its listings. The dashboard and emails follow this. Check the [API terms](https://himalayas.app/api) before making the dashboard public.
+
+`JOB_SOURCES_JSON` still works: its entries are added to the database on the next scan.
 
 ## Email
 
@@ -69,7 +82,7 @@ Configure your hosting provider's cron scheduler to send a POST request to `/api
 
 ## Matching behavior
 
-1. The scanner fetches each configured board.
+1. The scanner fetches each enabled source that is due. One failing source does not stop the others.
 2. It normalizes records and removes known tracking parameters, fragments and trailing slashes from URLs for deduplication. Other query parameters are kept because they can identify the job (for example `?gh_jid=123`).
 3. New jobs get a rule-based score out of 100: title (30), skills (30), Philippines eligibility (20), workplace (10) and experience (10), plus 5 for contractor roles and minus 5 if US time zones are mentioned. The breakdown, scoring version, reasons and concerns are stored with the job.
 4. If `OPENAI_API_KEY` is set, AI refines the score and wording for plausible jobs. It cannot override a rejection, and its eligibility claims must quote the listing. API failures fall back to the rules.
@@ -83,7 +96,7 @@ Configure your hosting provider's cron scheduler to send a POST request to `/api
 | Unknown | Not stated, conflicting, or only "Remote" or "APAC" | Partial points and a warning |
 | Ineligible | Only other countries are listed, or applicants must be based or authorized elsewhere | Capped at 30 |
 
-Remote work is a hard requirement: hybrid and on-site jobs are capped at 40, and jobs that do not say are capped at 60. Non-QA titles are capped at 50. All of these fall below the default alert cutoff of 70.
+Remote work is a hard requirement: hybrid and on-site jobs are capped at 40, and jobs that do not say are capped at 60. Non-QA titles are capped at 50, and QA titles that mention none of your skills at 60. All of these fall below the default alert cutoff of 70.
 
  These rules read English text and are specific to the Philippines; changing `PROFILE_LOCATION` does not change them. Salary is not scored yet. Existing jobs are not re-scored when the rules or your profile change.
 
@@ -97,14 +110,17 @@ Set skill strength with an optional weight, for example `PROFILE_SKILLS="Katalon
 |---|---|---|
 | Greenhouse | `first_published` | First publication. Returned by the live API, but not documented for the list endpoint. `updated_at` is never used. |
 | Lever | `createdAt` | Posting creation, which may precede publication. Returned by the live API, but undocumented. |
+| Himalayas | None | Its `pubDate` is the last update, so it is not used. |
 | Ashby | `publishedAt` | When the job was *last* published, per Ashby's docs. |
 
 JobRadar's own discovery time is stored separately. A 15-minute scan cannot guarantee a job is seen within 15 minutes if a source delays publishing or updates its feed.
 
 ## Current MVP limitations / next steps
 
-- Board identifiers must be configured manually; this does not yet crawl the whole internet or search LinkedIn.
-- Add pagination, retry/backoff, per-source rate limits, and scan concurrency controls before adding many boards.
+- It does not search LinkedIn or the whole internet.
+- The same job on two sources is stored, and alerted, twice.
+- Each match is a separate email, so the first scan can send dozens.
+- Add retry/backoff and a lock against overlapping scans.
 - Add status reconciliation so previously active listings can be marked closed when absent from a complete source response.
 - Add user authentication before exposing the dashboard publicly.
 - Add application tracking, filters and editable candidate profile in the UI.

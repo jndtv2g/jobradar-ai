@@ -12,6 +12,8 @@ model Job {
   source             String
   sourceJobId        String?
   canonicalUrl       String   @unique
+  /// Link to show people, exactly as the source gave it. Some sources require it unchanged.
+  applyUrl           String?
   title              String
   company            String
   location           String?
@@ -23,6 +25,7 @@ model Job {
   firstSeenAt        DateTime @default(now())
   lastSeenAt         DateTime @default(now())
   isActive           Boolean  @default(true)
+  expiresAt          DateTime?
   salaryMin          Float?
   salaryMax          Float?
   salaryCurrency     String?
@@ -33,6 +36,7 @@ model Job {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
+  @@index([lastSeenAt])
   @@index([discoveredAt])
   @@index([matchScore])
   @@index([source, sourceJobId])
@@ -48,4 +52,45 @@ model ScanRun {
   jobsNew        Int      @default(0)
   alertsSent     Int      @default(0)
   errorMessage   String?  @db.Text
+  sourceRuns     SourceScanRun[]
+}
+
+/// An employer job board, or a search on a remote-job site. Never the whole job market.
+model JobSource {
+  id                  String    @id @default(cuid())
+  provider            String
+  /// Board identifier, or the search term for search providers.
+  board               String
+  enabled             Boolean   @default(true)
+  tags                String[]  @default([])
+  pollIntervalMinutes Int       @default(15)
+  lastCheckedAt       DateTime?
+  lastSuccessAt       DateTime?
+  lastError           String?   @db.Text
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  runs                SourceScanRun[]
+
+  @@unique([provider, board])
+}
+
+model SourceScanRun {
+  id           String    @id @default(cuid())
+  scanRunId    String
+  scanRun      ScanRun   @relation(fields: [scanRunId], references: [id], onDelete: Cascade)
+  sourceId     String
+  source       JobSource @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  startedAt    DateTime
+  finishedAt   DateTime
+  /// SUCCESS, or FAILED when nothing usable was fetched.
+  status       String
+  /// False if pages or malformed listings were skipped, so absent jobs may still be open.
+  complete     Boolean
+  jobsFound    Int       @default(0)
+  jobsNew      Int       @default(0)
+  jobsInvalid  Int       @default(0)
+  errorMessage String?   @db.Text
+
+  @@index([scanRunId])
+  @@index([sourceId, startedAt])
 }

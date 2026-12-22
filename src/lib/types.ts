@@ -1,8 +1,12 @@
-export type JobSource = { provider: 'greenhouse' | 'lever' | 'ashby'; board: string };
+export const PROVIDERS = ['greenhouse', 'lever', 'ashby', 'himalayas'] as const;
+/** `board` is an employer's board identifier, or a search term for Himalayas. */
+export type JobSource = { provider: (typeof PROVIDERS)[number]; board: string };
+/** `complete` is false when listings may be missing, so absence does not mean a job closed. */
+export type FetchResult = { jobs: NormalizedJob[]; complete: boolean; invalid: number };
 export type NormalizedJob = {
-  source: string; sourceJobId?: string; url: string; title: string; company: string;
+  source: string; sourceJobId?: string; /** Identifies the job. */ url: string; /** Link to show people, if it must differ from `url`. */ applyUrl?: string; title: string; company: string;
   location?: string; /** Additional locations or countries, beyond `location`. */ locations?: string[]; workplaceType?: string; employmentType?: string;
-  description: string; publishedAt?: Date;
+  description: string; publishedAt?: Date; expiresAt?: Date;
 };
 export type Eligibility = { status: 'ELIGIBLE' | 'INELIGIBLE' | 'UNKNOWN'; reason: string; /** Text from the listing. */ evidence: string | null };
 export type MatchResult = {

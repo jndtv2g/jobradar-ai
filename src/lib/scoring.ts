@@ -3,7 +3,7 @@ import type { Profile } from './profile';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-3';
+export const SCORING_VERSION = 'rules-4';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */
@@ -14,17 +14,20 @@ const NOT_QA_CAP = 50;
 const NOT_REMOTE_CAP = 40;
 /** The listing does not say whether the job is remote: visible on the dashboard, below the alert cutoff. */
 const REMOTE_UNCONFIRMED_CAP = 60;
+/** "QA" also names call-center, manufacturing and content-review work, which mentions no testing skills. */
+const NO_SKILLS_CAP = 60;
 const CONTRACTOR_BONUS = 5;
 
 export type Workplace = 'remote' | 'hybrid' | 'onsite' | 'unknown';
-export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['status'], workplace: Workplace): number {
+export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['status'], workplace: Workplace, hasSkills: boolean): number {
   if (eligibility === 'INELIGIBLE') return INELIGIBLE_CAP;
   if (workplace === 'hybrid' || workplace === 'onsite') return NOT_REMOTE_CAP;
   if (!isRelevantTitle) return NOT_QA_CAP;
+  if (!hasSkills) return NO_SKILLS_CAP;
   return workplace === 'unknown' ? REMOTE_UNCONFIRMED_CAP : 100;
 }
 
-const QA_TITLE = /\b(qa|q\.a\.|sdet|quality assurance|quality engineer(?:ing)?|test automation|automation test(?:er|ing)?|(?:software )?test(?:ing)? engineer|software test(?:er|ing)|engineer in test|tester)\b/i;
+const QA_TITLE = /\b(qa|q\.a\.|sdet|quality assurance|quality engineer(?:ing)?|test automation|automation test(?:er|ing)?|(?:software )?test(?:ing)? engineer|software test(?:er|ing)|test (?:analyst|lead)|(?:engineer|development) in test(?:ing)?|tester)\b/i;
 const DATA_QUALITY_TITLE = /\bdata quality\b/i;
 const MANAGEMENT_TITLE = /\b(manager|director|head of|vp|vice president)\b/i;
 const JUNIOR_TITLE = /\b(junior|jr|intern(?:ship)?|entry[- ]level|graduate|trainee)\b/i;
@@ -38,10 +41,13 @@ const ALIASES: Record<string, { find: string; also?: string }> = {
   'java selenium': { find: 'selenium', also: 'java' },
   'c# selenium': { find: 'selenium', also: 'c#|\\.net|nunit' },
   'api testing': { find: 'api (?:test(?:s|ing)?|automation)|test(?:ing)? (?:\\w+ ){0,3}apis?|postman|rest[- ]?assured|refit' },
+  'manual testing': { find: 'manual(?:ly)? test(?:s|ing|er)?|test (?:cases?|plans?|scenarios?)|(?:regression|exploratory|smoke|functional|integration|end-to-end|e2e|user acceptance) test(?:s|ing)?' },
   'sql': { find: 'sql|postgresql|mysql|t-sql|pl/sql' },
   'javascript': { find: 'javascript|js' },
   'salesforce sfcc': { find: 'sfcc|salesforce commerce(?: cloud)?|demandware' },
-  'erp testing': { find: 'erp|peoplesoft' }
+  'erp testing': { find: 'erp|peoplesoft' },
+  // Not the peso, as in "PHP 80,000" or "80,000 PHP".
+  'php': { find: '(?<!\\d[k ]?\\s?)php(?!\\s*[\\d₱])' }
 };
 /** Common QA-stack tools. Those absent from the profile are reported, never penalized: "Java or Python" is a choice. */
 const OTHER_TOOLS = ['Appium', 'Python', 'Ruby', 'Kotlin', 'Swift', 'PHP', 'WebdriverIO', 'TestCafe', 'Robot Framework', 'Tosca', 'Ranorex', 'JMeter', 'k6', 'Gatling', 'LoadRunner', 'Kubernetes', 'AWS', 'Azure', 'GraphQL', 'Cucumber'];
@@ -63,8 +69,11 @@ function findSkill(text: string, name: string): 'required' | 'preferred' | null 
   return optional ? 'preferred' : 'required';
 }
 
+/** Direct statements about this role. Boilerplate such as "roles may be on-site, remote, or hybrid" does not match. */
+const NOT_REALLY_REMOTE = /\b(?:(?:hybrid|on-?site) (?:work )?(?:set-?up|arrangement|schedule|role|position)|(?:set-?up|arrangement|schedule|location)\s*[:\-]\s*(?:hybrid|on-?site)|\d (?:days?|x|times) (?:a |per )?(?:week |month )?(?:in (?:the |our )?office|on-?site|rto)|must (?:be able to )?report (?:on-?site|to (?:the|our) office))\b/i;
 export function assessWorkplace(job: NormalizedJob): Workplace {
   const declared = (job.workplaceType ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  if (declared === 'remote' && NOT_REALLY_REMOTE.test(job.description)) return 'unknown';
   if (declared === 'remote' || declared === 'hybrid' || declared === 'onsite') return declared;
   const heading = `${job.title} ${job.location ?? ''}`;
   if (/\bhybrid\b/i.test(heading)) return 'hybrid';
@@ -127,7 +136,7 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
   if (/part[- ]?time|intern|temporary/i.test(job.employmentType ?? '')) concerns.push(`Employment type: ${job.employmentType}`);
 
-  const cap = scoreCap(title > 0, eligibility.status, place);
+  const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0);
   const score = Math.max(0, Math.min(cap, title + skills + eligibilityPoints + workplace + experience + employment + schedule));
   const eligibilityText = { ELIGIBLE: 'open to the Philippines', UNKNOWN: 'Philippines eligibility unconfirmed', INELIGIBLE: 'not open to the Philippines' }[eligibility.status];
   return {

@@ -77,6 +77,17 @@ describe('rule-based scoring', () => {
     expect(score({ description: 'Work with us as an independent contractor.' }).breakdown.employment).toBeGreaterThan(0);
     expect(score({ description: 'We do not discriminate against employees or independent contractors.' }).breakdown.employment).toBe(0);
   });
+  it('doubts a "remote" label the text contradicts, but not boilerplate', () => {
+    expect(score({ description: `${STACK} Work setup: Hybrid.` }).score).toBeLessThan(ALERT);
+    expect(score({ description: `${STACK} You will report 3 days a week in the office.` }).score).toBeLessThan(ALERT);
+    expect(score({ description: `${STACK} Roles offered may be on-site, remote, or hybrid.` }).breakdown.workplace).toBe(10);
+  });
+  it('does not alert on a QA title with no testing skills, such as call-center QA', () => {
+    expect(score({ title: 'Quality Assurance Specialist', location: 'Philippines', employmentType: 'Contractor', description: 'Monitor calls and coach agents.' }).score).toBeLessThan(ALERT);
+  });
+  it('recognizes manual testing roles', () => {
+    expect(score({ title: 'Test Analyst', location: 'Philippines', description: 'Write test cases and run regression testing.' })).toMatchObject({ skillsFound: ['Manual testing'], breakdown: { title: 30, cap: 100 } });
+  });
   it('never alerts on a non-QA role', () => {
     expect(score({ title: 'Senior Backend Engineer', location: 'Philippines' }).score).toBeLessThan(ALERT);
   });
@@ -90,6 +101,10 @@ describe('rule-based scoring', () => {
   it('does not confuse Java with JavaScript or claim Java Selenium for C#', () => {
     expect(score({ description: 'Selenium and JavaScript.' }).skillsFound).not.toContain('Java Selenium');
     expect(score({ description: 'Selenium with C#.' }).skillsFound).toEqual(['C# Selenium', 'Selenium']);
+  });
+  it('does not mistake peso salaries for the PHP language', () => {
+    expect(score({ description: 'Salary: PHP 80,000 to 90,000 PHP.' }).missingSkills).toEqual([]);
+    expect(score({ description: 'Our backend is PHP and MySQL.' }).missingSkills).toEqual(['PHP']);
   });
   it('flags years beyond the profile', () => {
     expect(score({ description: '10+ years of QA experience.' }).concerns).toContain('Asks for 10+ years; you have about 7');
