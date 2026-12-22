@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { jobLinks, withListings } from '@/lib/links';
 import { sourceName } from '@/lib/sources';
 import type { MatchResult } from '@/lib/types';
 export const dynamic = 'force-dynamic';
@@ -10,9 +11,9 @@ function Eligibility({ match }: { match: MatchResult | null }) {
 export default async function Home() {
   const now = new Date();
   const [jobs, latestRun, total, sources] = await Promise.all([
-    prisma.job.findMany({ where: { isActive: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'desc' }], take: 50 }),
+    prisma.job.findMany({ where: { isActive: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'desc' }], include: withListings, take: 50 }),
     prisma.scanRun.findFirst({ orderBy: { startedAt: 'desc' } }),
-    prisma.job.count(),
+    prisma.job.count({ where: { isActive: true } }),
     prisma.jobSource.findMany({ orderBy: [{ provider: 'asc' }, { board: 'asc' }], include: { runs: { orderBy: { startedAt: 'desc' }, take: 1 } } })
   ]);
   return <main style={{ maxWidth: 1100, margin: '48px auto', padding: '0 24px' }}>
@@ -21,7 +22,7 @@ export default async function Home() {
       {[['Jobs discovered', total], ['Latest scan', latestRun?.status ?? 'Not run'], ['New jobs last scan', latestRun?.jobsNew ?? 0], ['Jobs emailed last scan', latestRun?.alertsSent ?? 0]].map(([label,value]) => <div key={String(label)} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 12, padding: 18 }}><div style={{ color: '#64748b', fontSize: 13 }}>{label}</div><strong style={{ fontSize: 25 }}>{value}</strong></div>)}
     </section>
     <h2>Recent opportunities</h2>
-    {jobs.length === 0 ? <div style={{ background: 'white', border: '1px solid #e5e7eb', padding: 24, borderRadius: 12 }}><strong>No jobs discovered yet.</strong><p>Add sources with <code>npm run sources -- seed</code>, then trigger a scan.</p></div> : <div style={{ display: 'grid', gap: 12 }}>{jobs.map(job => <article key={job.id} style={{ background: 'white', border: '1px solid #e5e7eb', padding: 18, borderRadius: 12 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div><h3 style={{ margin: '0 0 6px' }}>{job.title}</h3><div style={{ color: '#64748b' }}>{job.company} · {job.location ?? 'Location unspecified'}</div></div><strong style={{ whiteSpace: 'nowrap' }}>{job.matchScore ?? 0}/100</strong></div><p>{job.matchSummary}</p><Eligibility match={job.matchReasons as MatchResult | null} /><a href={job.applyUrl ?? job.canonicalUrl} target="_blank" rel="noreferrer">View on {sourceName(job.source)} ↗</a><small style={{ display: 'block', color: '#64748b', marginTop: 10 }}>First discovered {job.discoveredAt.toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} PHT</small></article>)}</div>}
+    {jobs.length === 0 ? <div style={{ background: 'white', border: '1px solid #e5e7eb', padding: 24, borderRadius: 12 }}><strong>No jobs discovered yet.</strong><p>Add sources with <code>npm run sources -- seed</code>, then trigger a scan.</p></div> : <div style={{ display: 'grid', gap: 12 }}>{jobs.map(job => <article key={job.id} style={{ background: 'white', border: '1px solid #e5e7eb', padding: 18, borderRadius: 12 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div><h3 style={{ margin: '0 0 6px' }}>{job.title}</h3><div style={{ color: '#64748b' }}>{job.company} · {job.location ?? 'Location unspecified'}</div></div><strong style={{ whiteSpace: 'nowrap' }}>{job.matchScore ?? 0}/100</strong></div><p>{job.matchSummary}</p><Eligibility match={job.matchReasons as MatchResult | null} /><div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>{jobLinks(job).map(link => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}</div><small style={{ display: 'block', color: '#64748b', marginTop: 10 }}>First discovered {job.discoveredAt.toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} PHT</small></article>)}</div>}
     <h2>Sources</h2>
     <p style={{ color: '#64748b' }}>JobRadar only sees jobs from these boards and searches.</p>
     {sources.length === 0 ? <p>No sources yet.</p> : <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', background: 'white', borderCollapse: 'collapse', fontSize: 14 }}>

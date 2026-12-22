@@ -1,15 +1,19 @@
+import { createHash } from 'node:crypto';
 import type { Job } from '@prisma/client';
 import { Resend } from 'resend';
-import { digestKey } from './alerts';
+import { jobLinks } from './links';
+import type { Listing } from './links';
 import { sourceName } from './sources';
 import type { MatchResult } from './types';
 
-export type AlertJob = Pick<Job, 'id' | 'title' | 'company' | 'location' | 'employmentType' | 'canonicalUrl' | 'applyUrl' | 'source' | 'publishedAt' | 'discoveredAt' | 'matchReasons'>;
+export type AlertJob = Pick<Job, 'id' | 'title' | 'company' | 'location' | 'employmentType' | 'canonicalUrl' | 'applyUrl' | 'source' | 'publishedAt' | 'discoveredAt' | 'matchReasons'> & { listings: Listing[] };
+
+/** The same set of jobs always gives the same key, so Resend drops a repeat after a crash. */
+export const digestKey = (jobs: Pick<Job, 'id'>[]) => `jobradar-${createHash('sha256').update(jobs.map(j => j.id).sort().join()).digest('hex')}`;
 
 const safe = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const manila = (date: Date) => date.toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
 const matchOf = (job: AlertJob) => job.matchReasons as unknown as MatchResult;
-const linkOf = (job: AlertJob) => job.applyUrl ?? job.canonicalUrl;
 
 function facts(job: AlertJob): [string, string][] {
   const { eligibility, employer } = matchOf(job);
@@ -23,30 +27,30 @@ function facts(job: AlertJob): [string, string][] {
   ];
 }
 
-/** One email for a whole scan. Each group is one job, with a link for every source that lists it. */
-export function renderDigest(groups: AlertJob[][]) {
-  const [top] = groups[0], count = groups.length;
+/** One email for a whole scan, with every known link for each job. */
+export function renderDigest(jobs: AlertJob[]) {
+  const [top] = jobs, count = jobs.length;
   // The fixed prefix lets one mail filter catch every alert.
   const subject = (count === 1 ? `[JobRadar] ${matchOf(top).score}/100: ${top.title} at ${top.company}` : `[JobRadar] ${count} new matches, top: ${top.title} at ${top.company}`).replace(/\s+/g, ' ');
-  const html = groups.map(group => {
-    const [job] = group, match = matchOf(job);
+  const html = jobs.map(job => {
+    const match = matchOf(job);
     const list = (title: string, items: string[]) => (items.length ? `<p style="margin:12px 0 4px"><strong>${title}</strong></p><ul style="margin:0;padding-left:20px">${items.map(i => `<li>${safe(i)}</li>`).join('')}</ul>` : '');
-    return `<div style="border:1px solid #ddd;border-radius:8px;padding:16px;margin:0 0 16px"><h2 style="margin:0;font-size:18px">${match.score}/100: ${safe(job.title)}</h2><p style="margin:4px 0 12px">${safe(job.company)}</p>${facts(job).map(([k, v]) => `<div style="font-size:14px"><strong>${k}:</strong> ${safe(v)}</div>`).join('')}${list('Why it matched', match.reasons)}${list('Check before applying', match.concerns)}<p style="margin:12px 0 0">${group.map(j => `<a href="${safe(linkOf(j))}">View on ${safe(sourceName(j.source))}</a>`).join(' · ')}</p></div>`;
+    return `<div style="border:1px solid #ddd;border-radius:8px;padding:16px;margin:0 0 16px"><h2 style="margin:0;font-size:18px">${match.score}/100: ${safe(job.title)}</h2><p style="margin:4px 0 12px">${safe(job.company)}</p>${facts(job).map(([k, v]) => `<div style="font-size:14px"><strong>${k}:</strong> ${safe(v)}</div>`).join('')}${list('Why it matched', match.reasons)}${list('Check before applying', match.concerns)}<p style="margin:12px 0 0">${jobLinks(job).map(l => `<a href="${safe(l.url)}">${safe(l.label)}</a>`).join(' · ')}</p></div>`;
   }).join('');
-  const text = groups.map(group => {
-    const [job] = group, match = matchOf(job);
+  const text = jobs.map(job => {
+    const match = matchOf(job);
     const list = (title: string, items: string[]) => (items.length ? [`${title}:`, ...items.map(i => `- ${i}`)] : []);
-    return [`${match.score}/100: ${job.title}`, job.company, ...facts(job).map(([k, v]) => `${k}: ${v}`), ...list('Why it matched', match.reasons), ...list('Check before applying', match.concerns), ...group.map(j => `${sourceName(j.source)}: ${linkOf(j)}`)].join('\n');
+    return [`${match.score}/100: ${job.title}`, job.company, ...facts(job).map(([k, v]) => `${k}: ${v}`), ...list('Why it matched', match.reasons), ...list('Check before applying', match.concerns), ...jobLinks(job).map(l => `${l.label}: ${l.url}`)].join('\n');
   }).join('\n\n----------\n\n');
   return { subject, html: `<div style="font-family:Arial,sans-serif;max-width:640px">${html}</div>`, text };
 }
 
 export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.ALERT_EMAIL_TO && process.env.ALERT_EMAIL_FROM);
 
-export async function sendDigest(groups: AlertJob[][]) {
+export async function sendDigest(jobs: AlertJob[]) {
   const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send(
-    { from: process.env.ALERT_EMAIL_FROM!, to: [process.env.ALERT_EMAIL_TO!], ...renderDigest(groups) },
-    { idempotencyKey: digestKey(groups.flat()) }
+    { from: process.env.ALERT_EMAIL_FROM!, to: [process.env.ALERT_EMAIL_TO!], ...renderDigest(jobs) },
+    { idempotencyKey: digestKey(jobs) }
   );
   if (error) throw new Error(error.message);
 }

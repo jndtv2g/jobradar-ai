@@ -4,7 +4,10 @@ export type JobSource = { provider: (typeof PROVIDERS)[number]; board: string };
 /** `complete` is false when listings may be missing, so absence does not mean a job closed. */
 export type FetchResult = { jobs: NormalizedJob[]; complete: boolean; invalid: number };
 export type NormalizedJob = {
-  source: string; sourceJobId?: string; /** Identifies the job. */ url: string; /** Link to show people, if it must differ from `url`. */ applyUrl?: string; title: string; company: string;
+  source: string; /** The source's own ID. */ sourceJobId?: string; /** Identifies the job. */ url: string;
+  /** Listing link to show people, if it must differ from `url`. */ listingUrl?: string;
+  /** Direct application link, only if the source gives one. */ applyUrl?: string; applyMethod?: 'EMPLOYER_SITE' | 'PLATFORM' | 'UNKNOWN';
+  title: string; company: string;
   location?: string; /** Additional locations or countries, beyond `location`. */ locations?: string[]; workplaceType?: string; employmentType?: string;
   description: string; publishedAt?: Date; expiresAt?: Date;
 };

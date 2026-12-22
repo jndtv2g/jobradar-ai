@@ -27,7 +27,7 @@ cp .env.example .env
 docker compose up -d   # skip if DATABASE_URL points at another PostgreSQL
 npm install
 npx prisma generate
-npm run db:migrate
+npm run db:migrate   # Neon: use the direct connection string for this step, not the -pooler one
 npm run sources -- seed
 npm run dev
 ```
@@ -102,6 +102,16 @@ Configure your hosting provider's cron scheduler to send a POST request to `/api
 4. If `OPENAI_API_KEY` is set, AI refines the score and wording for plausible jobs. It cannot override a rejection, and its eligibility claims must quote the listing. API failures fall back to the rules.
 5. Jobs meeting `MIN_ALERT_SCORE` go into one email per scan. A repeat of the same email after a crash is dropped by Resend, unless the list of matches has changed.
 
+### Where a job was found, and how to apply
+
+A job found on several sites is one entry with a link to each. If the sites disagree, the listing with the better score supplies the details, so a role shown as US-only on one site is not missed when another lists it as open to the Philippines. Identical titles on the *same* site stay separate, since they are usually different openings.
+
+| Source | Application link |
+|---|---|
+| Lever, Ashby | Provided, shown as "Apply" |
+| Greenhouse | The listing page includes the form |
+| Himalayas | Not stated, so only the listing is linked |
+
 ### Philippines eligibility
 
 | Status | Meaning | Effect |
@@ -132,7 +142,8 @@ JobRadar's own discovery time is stored separately. A 15-minute scan cannot guar
 ## Current MVP limitations / next steps
 
 - It does not search LinkedIn or the whole internet.
-- The same job on two sources is stored twice, though emailed once. Matching needs the same title and company.
+- The same job on two sites is only recognized if the title and company match.
+- Application links are not checked, so one may be out of date.
 - Most listings do not say where the employer is based, so that boost is rare.
 - Add retry/backoff and a lock against overlapping scans.
 - Add status reconciliation so previously active listings can be marked closed when absent from a complete source response.

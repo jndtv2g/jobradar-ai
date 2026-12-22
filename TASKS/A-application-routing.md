@@ -1,6 +1,6 @@
 # Task A: Sources and application links
 
-**Status: proposal, waiting for the owner's approval. Nothing here is built.**
+**Status: approved and built on 2026-12-22.** Two additions to the plan: each listing keeps its own expiry date, so a job stays visible while any site still lists it, and the better-scoring listing supplies the job's details.
 
 ## Goal
 

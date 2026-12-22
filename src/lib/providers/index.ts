@@ -69,7 +69,7 @@ async function fetchHimalayas(query: string): Promise<FetchResult> {
   const result = normalize(items, HimalayasJob, j => ({
     source: 'himalayas', sourceJobId: j.guid, url: j.guid,
     // Their terms require this link unchanged.
-    applyUrl: j.applicationLink,
+    listingUrl: j.applicationLink, applyMethod: 'UNKNOWN',
     title: j.title, company: j.companyName, ...himalayasPlaces(j.locationRestrictions ?? [], j.timezoneRestrictions ?? []),
     // Himalayas lists only remote jobs.
     workplaceType: 'remote', employmentType: j.employmentType, description: clean(j.description),
@@ -87,7 +87,7 @@ export async function fetchBoard(source: JobSource): Promise<FetchResult> {
     case 'greenhouse': {
       const { jobs } = jobList.parse(await getJson(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs?content=true`));
       return normalize(jobs, GreenhouseJob, j => ({
-        source: 'greenhouse', sourceJobId: String(j.id), url: j.absolute_url, title: j.title, company: j.company_name ?? source.board, location: j.location?.name,
+        source: 'greenhouse', sourceJobId: String(j.id), url: j.absolute_url, applyMethod: 'EMPLOYER_SITE', title: j.title, company: j.company_name ?? source.board, location: j.location?.name,
         // Greenhouse returns the HTML entity-escaped, so decode it before stripping tags.
         description: clean(decodeEntities(j.content ?? '')),
         // first_published is returned by the live API but not documented for this endpoint.
@@ -98,7 +98,7 @@ export async function fetchBoard(source: JobSource): Promise<FetchResult> {
     case 'lever': {
       const jobs = z.array(z.unknown()).parse(await getJson(`https://api.lever.co/v0/postings/${board}?mode=json`));
       return normalize(jobs, LeverJob, j => ({
-        source: 'lever', sourceJobId: j.id, url: j.hostedUrl ?? j.applyUrl, title: j.text, company: source.board, ...leverPlaces(j), workplaceType: j.workplaceType, employmentType: j.categories?.commitment,
+        source: 'lever', sourceJobId: j.id, url: j.hostedUrl ?? j.applyUrl, applyUrl: j.applyUrl, applyMethod: 'EMPLOYER_SITE', title: j.text, company: source.board, ...leverPlaces(j), workplaceType: j.workplaceType, employmentType: j.categories?.commitment,
         description: clean([j.description, ...(j.lists ?? []).flatMap(list => [list.text, list.content]), j.additional].filter(Boolean).join(' ')),
         // createdAt is returned by the live API but undocumented: creation time, which may precede publication.
         publishedAt: toDate(j.createdAt)
@@ -108,7 +108,7 @@ export async function fetchBoard(source: JobSource): Promise<FetchResult> {
       const { jobs } = jobList.parse(await getJson(`https://api.ashbyhq.com/posting-api/job-board/${board}?includeCompensation=true`));
       const listed = jobs.filter(j => (j as { isListed?: boolean } | null)?.isListed !== false);
       return normalize(listed, AshbyJob, j => ({
-        source: 'ashby', sourceJobId: j.id, url: j.jobUrl ?? j.applyUrl, title: j.title, company: source.board, location: ashbyPlace(j), locations: (j.secondaryLocations ?? []).map(ashbyPlace).filter(l => l !== undefined), workplaceType: j.workplaceType, employmentType: j.employmentType,
+        source: 'ashby', sourceJobId: j.id, url: j.jobUrl ?? j.applyUrl, applyUrl: j.applyUrl, applyMethod: 'EMPLOYER_SITE', title: j.title, company: source.board, location: ashbyPlace(j), locations: (j.secondaryLocations ?? []).map(ashbyPlace).filter(l => l !== undefined), workplaceType: j.workplaceType, employmentType: j.employmentType,
         description: j.descriptionHtml ? clean(j.descriptionHtml) : j.descriptionPlain ?? '',
         // Ashby documents this as the time the job was *last* published.
         publishedAt: toDate(j.publishedAt)
