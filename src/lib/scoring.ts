@@ -3,21 +3,25 @@ import type { Profile } from './profile';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-2';
+export const SCORING_VERSION = 'rules-3';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */
 const FULL_SKILL_WEIGHT = 6;
 const INELIGIBLE_CAP = 30;
 const NOT_QA_CAP = 50;
-/** Neither remote work nor Philippines eligibility is confirmed, e.g. an office job listed only as "London". */
-const UNCONFIRMED_CAP = 60;
+/** Remote work is a hard requirement. */
+const NOT_REMOTE_CAP = 40;
+/** The listing does not say whether the job is remote: visible on the dashboard, below the alert cutoff. */
+const REMOTE_UNCONFIRMED_CAP = 60;
+const CONTRACTOR_BONUS = 5;
 
 export type Workplace = 'remote' | 'hybrid' | 'onsite' | 'unknown';
 export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['status'], workplace: Workplace): number {
   if (eligibility === 'INELIGIBLE') return INELIGIBLE_CAP;
+  if (workplace === 'hybrid' || workplace === 'onsite') return NOT_REMOTE_CAP;
   if (!isRelevantTitle) return NOT_QA_CAP;
-  return eligibility === 'UNKNOWN' && workplace !== 'remote' ? UNCONFIRMED_CAP : 100;
+  return workplace === 'unknown' ? REMOTE_UNCONFIRMED_CAP : 100;
 }
 
 const QA_TITLE = /\b(qa|q\.a\.|sdet|quality assurance|quality engineer(?:ing)?|test automation|automation test(?:er|ing)?|(?:software )?test(?:ing)? engineer|software test(?:er|ing)|engineer in test|tester)\b/i;
@@ -71,6 +75,10 @@ export function assessWorkplace(job: NormalizedJob): Workplace {
   return 'unknown';
 }
 
+/** Body text must describe this role: "independent contractor" alone also appears in legal boilerplate. */
+const CONTRACTOR_TEXT = /\b(?:as an? (?:independent )?contractor|(?:independent contractor|contractor|contract|freelance|b2b) (?:role|position|basis|agreement|engagement|opportunity)|b2b contract)\b/i;
+const isContractor = (job: NormalizedJob) => /\b(?:contract(?:or)?|freelance|b2b)\b/i.test(`${job.title} ${job.employmentType ?? ''}`) || CONTRACTOR_TEXT.test(job.description);
+
 function requiredYears(text: string): number | null {
   const years = [...text.matchAll(/\b(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2})?\s*\+?\s*(?:years|yrs)\b(?=[^.!?]{0,60}\b(?:experience|qa|testing|automation)\b)/gi)].map(m => Number(m[1])).filter(n => n > 0 && n <= 20);
   return years.length ? Math.max(...years) : null;
@@ -102,9 +110,9 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   (eligibility.status === 'ELIGIBLE' ? reasons : concerns).push(eligibility.reason);
 
   const place = assessWorkplace(job);
-  const workplace = { remote: MAX.workplace, unknown: 4, hybrid: 3, onsite: 0 }[place];
+  const workplace = { remote: MAX.workplace, unknown: 4, hybrid: 0, onsite: 0 }[place];
   if (place === 'remote') reasons.push('Remote role');
-  else concerns.push({ unknown: 'Remote work is not confirmed', hybrid: 'Hybrid, not fully remote', onsite: 'On-site role' }[place]);
+  else concerns.push({ unknown: 'Remote work is not confirmed', hybrid: 'Hybrid; you require fully remote', onsite: 'On-site; you require fully remote' }[place]);
 
   const years = requiredYears(job.description);
   let experience = SENIOR_TITLE.test(job.title) || years !== null ? MAX.experience : 7;
@@ -112,17 +120,20 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   else if (years !== null && years > profile.years) { experience = 3; concerns.push(`Asks for ${years}+ years; you have about ${profile.years}`); }
   else if (years !== null) reasons.push(`Asks for ${years}+ years, within your experience`);
 
+  const employment = isContractor(job) ? CONTRACTOR_BONUS : 0;
+  if (employment) reasons.push('Contractor role, which you prefer');
+
   let schedule = 0;
   if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
   if (/part[- ]?time|intern|temporary/i.test(job.employmentType ?? '')) concerns.push(`Employment type: ${job.employmentType}`);
 
   const cap = scoreCap(title > 0, eligibility.status, place);
-  const score = Math.max(0, Math.min(cap, title + skills + eligibilityPoints + workplace + experience + schedule));
+  const score = Math.max(0, Math.min(cap, title + skills + eligibilityPoints + workplace + experience + employment + schedule));
   const eligibilityText = { ELIGIBLE: 'open to the Philippines', UNKNOWN: 'Philippines eligibility unconfirmed', INELIGIBLE: 'not open to the Philippines' }[eligibility.status];
   return {
     score, summary: `${title ? 'QA-related role' : 'Not a QA role'}, ${eligibilityText}, ${found.length} of your skills mentioned.`,
     reasons, concerns, skillsFound: found.map(s => s.name), missingSkills, eligibility,
-    breakdown: { title, skills, eligibility: eligibilityPoints, workplace, experience, schedule, cap },
+    breakdown: { title, skills, eligibility: eligibilityPoints, workplace, experience, employment, schedule, cap },
     version: SCORING_VERSION, evaluatedBy: 'rules'
   };
 }

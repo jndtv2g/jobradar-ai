@@ -9,6 +9,6 @@ export type MatchResult = {
   score: number; summary: string; reasons: string[]; concerns: string[]; skillsFound: string[]; missingSkills: string[];
   eligibility: Eligibility;
   /** Rule-based points per component, and the maximum total allowed. */
-  breakdown: { title: number; skills: number; eligibility: number; workplace: number; experience: number; schedule: number; cap: number };
+  breakdown: { title: number; skills: number; eligibility: number; workplace: number; experience: number; employment: number; schedule: number; cap: number };
   version: string; /** 'rules' or the AI model name. */ evaluatedBy: string;
 };

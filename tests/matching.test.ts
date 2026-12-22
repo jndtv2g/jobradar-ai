@@ -67,6 +67,16 @@ describe('rule-based scoring', () => {
   it('does not alert on an office job in an unrecognized city', () => {
     expect(score({ location: 'London', workplaceType: undefined }).score).toBeLessThan(ALERT);
   });
+  it.each(['Hybrid', 'OnSite', undefined])('requires remote work, even in the Philippines (%s)', workplaceType => {
+    expect(score({ location: 'Manila, Philippines', workplaceType }).score).toBeLessThan(ALERT);
+  });
+  it('prefers contractor roles without rejecting full-time ones', () => {
+    const fullTime = score({ employmentType: 'FullTime' }), contract = score({ employmentType: 'Contract' });
+    expect(contract.score).toBeGreaterThan(fullTime.score);
+    expect(fullTime.score).toBeGreaterThanOrEqual(ALERT);
+    expect(score({ description: 'Work with us as an independent contractor.' }).breakdown.employment).toBeGreaterThan(0);
+    expect(score({ description: 'We do not discriminate against employees or independent contractors.' }).breakdown.employment).toBe(0);
+  });
   it('never alerts on a non-QA role', () => {
     expect(score({ title: 'Senior Backend Engineer', location: 'Philippines' }).score).toBeLessThan(ALERT);
   });
@@ -101,11 +111,11 @@ describe('AI evaluation', () => {
       expect(mergeAi(score(), ai({ eligibility: { status: 'ELIGIBLE', evidence } }), job(), 'm').eligibility.status).toBe('UNKNOWN');
     }
   });
-  it('lifts the unconfirmed cap when AI quotes real eligibility', () => {
-    const over = { location: 'London', workplaceType: undefined, description: 'Staff may sit in London or in the Philippines.' };
+  it('accepts eligibility that AI backs with a real quote', () => {
+    const over = { description: 'Staff may sit in London or in the Philippines.' };
     const evidence = 'London or in the Philippines';
-    expect(score(over).breakdown.cap).toBeLessThan(ALERT);
-    expect(mergeAi(score(over), ai({ eligibility: { status: 'ELIGIBLE', evidence } }), job(over), 'm').score).toBe(95);
+    expect(score(over).eligibility.status).toBe('UNKNOWN');
+    expect(mergeAi(score(over), ai({ eligibility: { status: 'ELIGIBLE', evidence } }), job(over), 'm').eligibility.status).toBe('ELIGIBLE');
   });
   it('caps the score when AI finds a quoted restriction', () => {
     const listing = job({ description: 'This position sits on American soil.' });
