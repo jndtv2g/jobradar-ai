@@ -56,3 +56,9 @@ dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 6p
   .brand { margin: 0; padding: 4px 8px; border: 0; } .sidebar nav { display: flex; } .nav-item { margin: 0; } .nav-item svg { display: none; }
   .panel { margin: 0; padding: 16px; border-radius: 0; border-inline: 0; } .search { width: 100%; } .tabs { overflow-x: auto; max-width: 100%; scrollbar-width: none; } .detail .card-head { flex-wrap: wrap; }
 }
+
+button { font: inherit; cursor: pointer; }
+.sidebar { display: flex; flex-direction: column; } .signout { margin-top: auto; } .signout button { padding: 9px 12px; background: none; border: 0; color: var(--muted); } .signout button:hover { color: var(--text); }
+.login { display: grid; place-items: center; min-height: 100vh; padding: 16px; } .login form { display: grid; gap: 12px; width: 100%; max-width: 340px; padding: 24px; } .login .brand { margin: 0 0 4px; padding: 0 0 16px; }
+.login input { padding: 10px 12px; background: var(--bg); border: 1px solid #3a3a3d; border-radius: 8px; color: var(--text); font: inherit; } .login button { padding: 10px; border: 0; border-radius: 8px; }
+@media (max-width: 860px) { .sidebar { flex-direction: row; } .signout { margin: 0 0 0 auto; } }
