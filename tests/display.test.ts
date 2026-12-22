@@ -1,9 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lookUpHimalayas } from '../src/lib/closing';
-import { filledRings, initials, isClosed, jobFilter, parseSearch, searchHref } from '../src/lib/display';
+import { blipPosition, initials, isClosed, jobFilter, parseSearch, searchHref, timeAgo } from '../src/lib/display';
 
 describe('dashboard helpers', () => {
-  it('fills rings by score', () => { expect([0, 55, 65, 90, 100].map(filledRings)).toEqual([0, 2, 3, 4, 5]); });
+  it('places better matches nearer the center, always inside the radar and always in the same spot', () => {
+    const far = (id: string, score: number) => { const { x, y } = blipPosition(id, score); return Math.hypot(x - 50, y - 50); };
+    for (let i = 0; i < 200; i++) { const id = `job${i}`; expect(far(id, 100)).toBeLessThan(far(id, 80)); expect(far(id, 70)).toBeLessThan(47); expect(blipPosition(id, 90)).toEqual(blipPosition(id, 90)); }
+  });
+  it('spreads similar IDs around the radar', () => {
+    const quarters = new Set(Array.from({ length: 24 }, (_, i) => Math.floor(blipPosition(`cmxy8dofi00${10 + i}w17o`, 90).turn * 4)));
+    expect(quarters.size).toBe(4);
+  });
+  it('says how long ago something happened', () => {
+    const now = new Date(1e9), ago = (minutes: number) => timeAgo(new Date(1e9 - minutes * 60_000), now);
+    expect([0, 1, 14, 60, 150, 1440, 4320, -5].map(ago)).toEqual(['just now', '1 minute ago', '14 minutes ago', '1 hour ago', '3 hours ago', '1 day ago', '3 days ago', 'just now']);
+  });
   it('makes initials for any company name', () => { expect(['Banco Plata, S.A.', 'Binance', '🥥', 'X'].map(initials)).toEqual(['BP', 'BI', '?', 'X']); });
   it('ignores invalid URL parameters', () => {
     expect(parseSearch({ view: 'constructor', page: '-3', q: ['a', 'b'], contract: 'yes', shift: 'toString' })).toEqual({ view: 'matches', q: 'a', contract: false, shift: 'any', status: null, page: 1 });
