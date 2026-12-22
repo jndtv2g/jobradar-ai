@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { ApplicationStatus, Prisma } from '@prisma/client';
 import type { MatchResult, Shift } from './types';
 
 export const alertScore = () => Number(process.env.MIN_ALERT_SCORE || 70);
@@ -14,6 +14,7 @@ export function initials(company: string): string {
 }
 
 export const manilaTime = (date: Date) => date.toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
+export const manilaDate = (date: Date) => date.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric' });
 export const matchOf = (job: { matchReasons: Prisma.JsonValue }) => job.matchReasons as unknown as MatchResult | null;
 export const ELIGIBILITY = { ELIGIBLE: { label: 'Open to you', tone: 'good' }, UNKNOWN: { label: 'Unconfirmed', tone: 'warn' }, INELIGIBLE: { label: 'Not open', tone: 'bad' } } as const;
 
@@ -29,15 +30,21 @@ export function shiftLabel(match: MatchResult | null): string {
   return shifts.length === 0 ? 'Not stated' : shifts.length >= 3 ? 'Rotating' : shifts.map(s => SHIFTS[s]).join(' or ');
 }
 
-export const VIEWS = { matches: 'Matches', check: 'Worth checking', all: 'All jobs' } as const;
+export const STATUSES: Record<ApplicationStatus, string> = { SAVED: 'Saved', APPLIED: 'Applied', INTERVIEWING: 'Interviewing', OFFER: 'Offer', REJECTED: 'Rejected', NOT_INTERESTED: 'Not interested' };
+export const isStatus = (value: unknown): value is ApplicationStatus => typeof value === 'string' && Object.hasOwn(STATUSES, value);
+
+/** Closed jobs stay visible only if you are tracking them, so say so there. */
+export const isClosed = (job: { isActive: boolean; expiresAt: Date | null }, now = new Date()) => !job.isActive || (job.expiresAt !== null && job.expiresAt <= now);
+
+export const VIEWS = { matches: 'Matches', check: 'Worth checking', mine: 'My jobs', all: 'All jobs' } as const;
 export type View = keyof typeof VIEWS;
-export type Search = { view: View; q: string; contract: boolean; shift: ShiftFilter; page: number };
+export type Search = { view: View; q: string; contract: boolean; shift: ShiftFilter; /** Used by My jobs only. */ status: ApplicationStatus | null; page: number };
 
 /** Reads untrusted URL parameters, falling back to safe defaults. */
 export function parseSearch(params: Record<string, string | string[] | undefined>): Search {
   const one = (name: string) => { const value = params[name]; return (Array.isArray(value) ? value[0] : value) ?? ''; };
-  const view = one('view'), shift = one('shift'), page = Number(one('page'));
-  return { view: Object.hasOwn(VIEWS, view) ? view as View : 'matches', q: one('q').trim().slice(0, 100), contract: one('contract') === '1', shift: Object.hasOwn(SHIFT_FILTERS, shift) ? shift as ShiftFilter : 'any', page: Number.isInteger(page) && page > 0 && page < 10_000 ? page : 1 };
+  const view = one('view'), shift = one('shift'), status = one('status'), page = Number(one('page'));
+  return { view: Object.hasOwn(VIEWS, view) ? view as View : 'matches', q: one('q').trim().slice(0, 100), contract: one('contract') === '1', shift: Object.hasOwn(SHIFT_FILTERS, shift) ? shift as ShiftFilter : 'any', status: isStatus(status) ? status : null, page: Number.isInteger(page) && page > 0 && page < 10_000 ? page : 1 };
 }
 
 export function searchHref(search: Search, change: Partial<Search>): string {
@@ -46,16 +53,18 @@ export function searchHref(search: Search, change: Partial<Search>): string {
   if (next.q) params.set('q', next.q);
   if (next.contract) params.set('contract', '1');
   if (next.shift !== 'any') params.set('shift', next.shift);
+  if (next.status && next.view === 'mine') params.set('status', next.status);
   if (next.page > 1) params.set('page', String(next.page));
   return params.size ? `/?${params}` : '/';
 }
 
-export function jobFilter({ view, q, contract, shift }: Omit<Search, 'page'>, now: Date): Prisma.JobWhereInput {
+export function jobFilter({ view, q, contract, shift, status }: Omit<Search, 'page'>, now: Date): Prisma.JobWhereInput {
   const contains = { contains: q, mode: 'insensitive' as const };
   return {
-    isActive: true,
     AND: [
-      { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      // Jobs you track stay listed after they close.
+      ...(view === 'mine' ? [{ applicationStatus: status ? { equals: status } : { not: null, notIn: ['NOT_INTERESTED' as const] } }] : [{ isActive: true }, { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }]),
+      ...(view === 'matches' || view === 'check' ? [{ applicationStatus: null }] : []),
       ...(view === 'matches' ? [{ matchScore: { gte: alertScore() } }] : []),
       // QA titles just below the cutoff. Ruled-out jobs score 40 or less.
       ...(view === 'check' ? [{ matchScore: { gte: 50, lt: alertScore() } }, { matchReasons: { path: ['breakdown', 'title'], gt: 0 } }] : []),

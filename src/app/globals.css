@@ -75,3 +75,6 @@ button { font: inherit; cursor: pointer; }
 
 .shifts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -4px 0 20px; font-size: 14px; } .shifts > span { margin-right: 6px; }
 .shifts a { padding: 5px 12px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); } .shifts a:hover { color: var(--text); } .shifts a[aria-current] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: 13px; }
+.status { display: inline-flex; align-items: center; gap: 8px; } .status select { padding: 7px 10px; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); font: inherit; cursor: pointer; } .status select:disabled { opacity: .6; cursor: progress; } .status select[data-set] { border-color: var(--focus); }

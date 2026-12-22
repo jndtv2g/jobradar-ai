@@ -10,14 +10,14 @@ Updated 2026-12-22. Update this after each meaningful task.
 | #6, #7 | `.env` fix; Task A: one entry per job across sites, with application links | Merged |
 | #8, #9 | Base to senior roles only, re-scoring, new dashboard | Merged |
 | #10 | Sign-in, scan lock, retries, background scans | Merged |
-| #11 | Light and dark modes | Open |
-| Shifts | Shift in PH time, with a filter | Open, builds on #11 |
+| #11, #12 | Light and dark modes; shift in PH time, with night shifts excluded | Merged |
+| Tracking | Application status, My jobs, closed jobs hidden | Open |
 
 Live at https://jobradar-ai-mu.vercel.app, with scans every 15 minutes from cron-job.org.
 
 The hosted database (Neon, Singapore) is set up with 25 sources. The first real scan stored 1,452 jobs and sent one email with 40 matches through Resend.
 
-Latest checks: lint, type check, build and 194 tests pass. Each database upgrade was rehearsed on temporary Postgres with live listings.
+Latest checks: lint, type check, build and 203 tests pass. Each database upgrade was rehearsed on temporary Postgres with live listings.
 
 ## Not tested yet
 
@@ -30,5 +30,5 @@ Live OpenAI calls.
 
 ## Next
 
-1. Track saved, applied and interviewing jobs.
+1. Application kit: resume suggestions, cover letter and draft answers. The owner reviews and submits.
 2. Upgrade Next.js 16 and Prisma 7 together, replacing Dependabot's #1.

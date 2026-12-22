@@ -38,7 +38,12 @@ model Job {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  listings SourceJob[]
+  listings          SourceJob[]
+  /// When every listing was gone. Cleared if the job comes back.
+  closedAt          DateTime?
+  /// Null until you decide something about the job.
+  applicationStatus ApplicationStatus?
+  statusChangedAt   DateTime?
 
   @@index([lastSeenAt])
   @@index([discoveredAt])
@@ -100,6 +105,15 @@ model SourceScanRun {
   @@index([sourceId, startedAt])
 }
 
+enum ApplicationStatus {
+  SAVED
+  APPLIED
+  INTERVIEWING
+  OFFER
+  REJECTED
+  NOT_INTERESTED
+}
+
 enum ApplyMethod {
   /// On the employer's own site or its hosted job board.
   EMPLOYER_SITE
@@ -124,6 +138,8 @@ model SourceJob {
   applyUrl     String?
   applyMethod  ApplyMethod @default(UNKNOWN)
   expiresAt    DateTime?
+  /// When the source stopped listing it. Cleared if it comes back.
+  closedAt     DateTime?
   /// Version this listing was last scored with.
   matchVersion String?
   firstSeenAt  DateTime

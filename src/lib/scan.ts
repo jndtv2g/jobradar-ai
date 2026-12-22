@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { JobSource as SourceRow } from '@prisma/client';
 import { z } from 'zod';
 import { emailConfigured, sendDigest } from './email';
+import { closeFinishedJobs, closeMissingListings } from './closing';
 import { matchVersion } from './matching';
 import { ingest } from './ingest';
 import { withListings } from './links';
@@ -34,6 +35,7 @@ async function scanSource(source: SourceRow, scanRunId: string, now: Date) {
     ({ invalid, complete } = result);
     found = result.jobs.length;
     added = await inTurn(() => ingest(source, result.jobs, now));
+    if (complete) await closeMissingListings(source, now);
   } catch (e) { error = message(e); complete = false; }
   await prisma.$transaction([
     prisma.sourceScanRun.create({ data: { scanRunId, sourceId: source.id, startedAt: now, finishedAt: new Date(), status: error ? 'FAILED' : 'SUCCESS', complete, jobsFound: found, jobsNew: added, jobsInvalid: invalid, errorMessage: error } }),
@@ -52,7 +54,7 @@ const MAX_PER_EMAIL = 40;
 async function sendAlerts(now: Date, errors: string[]): Promise<number> {
   if (!emailConfigured()) { console.warn('Email not configured; skipping alerts.'); return 0; }
   const pending = await prisma.job.findMany({
-    where: { isActive: true, notifiedAt: null, lastSeenAt: { gte: now }, matchScore: { gte: Number(process.env.MIN_ALERT_SCORE || 70) }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+    where: { isActive: true, applicationStatus: null, notifiedAt: null, lastSeenAt: { gte: now }, matchScore: { gte: Number(process.env.MIN_ALERT_SCORE || 70) }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
     orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'asc' }],
     include: withListings,
     take: MAX_PER_EMAIL
@@ -97,6 +99,7 @@ export async function finishScan({ id, now }: { id: string; now: Date }) {
         if (result.error) errors.push(result.error);
       }
     }));
+    await closeFinishedJobs(now);
     totals.alertsSent = await sendAlerts(now, errors);
     await prisma.scanRun.update({ where: { id }, data: { finishedAt: new Date(), status: errors.length ? 'PARTIAL' : 'SUCCESS', ...totals, errorMessage: errors.join('\n') || null } });
     return { runId: id, ...totals, errors };
