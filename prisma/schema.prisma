@@ -44,6 +44,7 @@ model Job {
   /// Null until you decide something about the job.
   applicationStatus ApplicationStatus?
   statusChangedAt   DateTime?
+  kits              ApplicationKit[]
 
   @@index([lastSeenAt])
   @@index([discoveredAt])
@@ -156,4 +157,28 @@ model ScanLock {
   holder    String
   /// The lock frees itself after this, in case a scan is killed.
   expiresAt DateTime
+}
+
+/// Your own facts for application kits. A single row.
+model CandidateProfile {
+  id         Int      @id
+  resumeText String   @db.Text
+  /// Answers you have approved, such as rate and notice period.
+  answers    Json
+  updatedAt  DateTime @updatedAt
+}
+
+/// A draft application written by AI for you to review. Every draft is kept; the newest is shown.
+model ApplicationKit {
+  id           String   @id @default(cuid())
+  jobId        String
+  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  content      Json
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  createdAt    DateTime @default(now())
+
+  @@index([jobId, createdAt])
+  @@index([createdAt])
 }

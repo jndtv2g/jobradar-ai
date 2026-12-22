@@ -95,7 +95,7 @@ Until email is configured, matches are stored but not sent, and the first email 
 Both services are free. Vercel hosts the app, and [cron-job.org](https://cron-job.org) triggers the scans, because Vercel's free scheduler runs only once a day.
 
 1. **Database:** run `npm run db:migrate` whenever a release adds a migration. Vercel does not do this.
-2. **Vercel:** import the GitHub repository and add these **Production** environment variables before deploying: `DATABASE_URL`, `CRON_SECRET`, `DASHBOARD_PASSWORD`, `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`. Add any `PROFILE_*` or `MIN_ALERT_SCORE` values you changed.
+2. **Vercel:** import the GitHub repository and add these **Production** environment variables before deploying: `DATABASE_URL`, `CRON_SECRET`, `DASHBOARD_PASSWORD`, `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`. Add `ANTHROPIC_API_KEY` for application kits, and any `PROFILE_*` or `MIN_ALERT_SCORE` values you changed.
 3. **cron-job.org:** create a job for `https://<your-app>.vercel.app/api/cron/scan`, every 15 minutes, method `POST`, with the header `Authorization: Bearer <CRON_SECRET>`.
 
 The scan endpoint replies at once and works in the background, since cron-job.org stops waiting after 30 seconds. Check the **Scans** page for results. Only one scan runs at a time; if one is killed, the next can start within 6 minutes.
@@ -125,6 +125,22 @@ A job found on several sites is one entry with a link to each. If the sites disa
 ### Tracking applications
 
 Set a status on any job: Saved, Applied, Interviewing, Offer, Rejected or Not interested. It then moves from **Matches** to **My jobs** and is no longer emailed. Choose **Stop tracking** to undo.
+
+### Application kits
+
+On a job's page, **Prepare application** asks Claude for a draft: which experience to put first, a cover letter, answers to likely questions, gaps to be honest about, and questions for the employer. You review it, edit it and submit it yourself. JobRadar never applies for you.
+
+**Setup**
+
+1. Create an account in the [Claude Console](https://platform.claude.com), add credit and set a monthly spending limit. This is separate from a Claude subscription.
+2. Create an API key and set `ANTHROPIC_API_KEY` in `.env`, and in Vercel under Production, then redeploy.
+3. On the **Profile** page, upload your resume as a PDF, correct the text, fill in your standard answers and save.
+
+**What to know**
+
+- **Cost:** roughly $0.10 a draft with Claude Opus 5.6, only when you press the button. Each draft shows its estimated cost. There is a limit of 25 drafts a day.
+- **Accuracy:** each suggestion must quote your resume. A quote that is not really there is flagged in red. The cover letter and answers are not checked this way, so read them carefully.
+- **Privacy:** your resume text, standard answers and the job listing are sent to Anthropic, which keeps data for 30 days for this model. The text and drafts are stored in your database, and the PDF is not. **Delete my data** on the Profile page removes them all.
 
 ### Closed jobs
 
