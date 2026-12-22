@@ -4,7 +4,7 @@ import type { Profile } from './profile';
 import type { Eligibility, MatchResult, NormalizedJob } from './types';
 
 /** Bump when scoring behavior changes, so stored scores can be traced to the rules that made them. */
-export const SCORING_VERSION = 'rules-5';
+export const SCORING_VERSION = 'rules-6';
 
 const MAX = { title: 30, skills: 30, eligibility: 20, workplace: 10, experience: 10 };
 /** Combined skill weight that earns full marks. A listing never names the whole profile. */
@@ -17,12 +17,15 @@ const NOT_REMOTE_CAP = 40;
 const REMOTE_UNCONFIRMED_CAP = 60;
 /** "QA" also names call-center, manufacturing and content-review work, which mentions no testing skills. */
 const NO_SKILLS_CAP = 60;
+/** Base to senior individual-contributor roles only. */
+const WRONG_LEVEL_CAP = 40;
 const CONTRACTOR_BONUS = 5;
 const EMPLOYER_COUNTRY_BONUS = 5;
 
 export type Workplace = 'remote' | 'hybrid' | 'onsite' | 'unknown';
-export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['status'], workplace: Workplace, hasSkills: boolean): number {
+export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['status'], workplace: Workplace, hasSkills: boolean, wrongLevel: boolean): number {
   if (eligibility === 'INELIGIBLE') return INELIGIBLE_CAP;
+  if (wrongLevel) return WRONG_LEVEL_CAP;
   if (workplace === 'hybrid' || workplace === 'onsite') return NOT_REMOTE_CAP;
   if (!isRelevantTitle) return NOT_QA_CAP;
   if (!hasSkills) return NO_SKILLS_CAP;
@@ -31,9 +34,15 @@ export function scoreCap(isRelevantTitle: boolean, eligibility: Eligibility['sta
 
 const QA_TITLE = /\b(qa|q\.a\.|sdet|quality assurance|quality engineer(?:ing)?|test automation|automation test(?:er|ing)?|(?:software )?test(?:ing)? engineer|software test(?:er|ing)|test (?:analyst|lead)|(?:engineer|development) in test(?:ing)?|tester)\b/i;
 const DATA_QUALITY_TITLE = /\bdata quality\b/i;
-const MANAGEMENT_TITLE = /\b(manager|director|head of|vp|vice president)\b/i;
-const JUNIOR_TITLE = /\b(junior|jr|intern(?:ship)?|entry[- ]level|graduate|trainee)\b/i;
-const SENIOR_TITLE = /\b(senior|sr|lead|staff|principal)\b/i;
+const OUTSIDE_LEVEL = 'junior|jr|intern(?:ship)?|entry[- ]level|graduate|trainee|associate|lead|leader|principal|(?<!technical )staff|manager|supervisor|director|head|vp|vice president|chief';
+const IN_LEVEL = 'senior|sr\\.?|mid(?:dle)?(?:[- ]level)?|intermediate';
+const WRONG_LEVEL = new RegExp(`\\b(?:${OUTSIDE_LEVEL})\\b`, 'i');
+/** "Senior/Lead" and "Junior to Mid" are also open to the levels you want. */
+const LEVEL_RANGE = new RegExp(`\\b(?:${IN_LEVEL})\\s*(?:/|\\bor\\b|\\bto\\b)\\s*(?:${OUTSIDE_LEVEL})\\b|\\b(?:${OUTSIDE_LEVEL})\\s*(?:/|\\bor\\b|\\bto\\b)\\s*(?:${IN_LEVEL})(?![a-z])`, 'i');
+
+/** The level word that puts a title outside base to senior, or null. A title with no level counts as base. */
+export const wrongLevel = (title: string) => (LEVEL_RANGE.test(title) ? null : WRONG_LEVEL.exec(title)?.[0] ?? null);
+const SENIOR_TITLE = /\b(senior|sr)\b/i;
 const US_HOURS = /\b(?:EST|EDT|PST|PDT|MST|MDT|CST|CDT)\b|\b(?:ET|PT)\b (?:hours|time ?zone)|\b(?:Eastern|Pacific|Mountain|Central)(?: or \w+)? (?:[Ss]tandard )?(?:[Tt]ime ?[Zz]?one|[Tt]ime|[Hh]ours)\b|\bUS (?:business |working )?hours\b/;
 
 const word = (source: string) => new RegExp(`(?<![a-z0-9])(?:${source})(?![a-z0-9])`, 'gi');
@@ -101,8 +110,9 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   const text = `${job.title}. ${job.description}`;
 
   const isQa = QA_TITLE.test(job.title) && !/\bpenetration\b/i.test(job.title), isDataQuality = DATA_QUALITY_TITLE.test(job.title);
-  let title = isQa ? MAX.title : isDataQuality ? 20 : 0;
-  if (title && MANAGEMENT_TITLE.test(job.title)) { title = 10; concerns.push('People-management title; you prefer individual-contributor roles'); }
+  const title = isQa ? MAX.title : isDataQuality ? 20 : 0;
+  const level = wrongLevel(job.title);
+  if (level) concerns.push(`Level is outside base to senior: "${level}"`);
   if (title) reasons.push(isQa ? 'QA/testing title' : 'Data quality title'); else concerns.push('Title is not a QA role');
 
   const found = profile.skills.map(skill => ({ ...skill, need: findSkill(text, skill.name) })).filter(s => s.need);
@@ -127,7 +137,7 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
 
   const years = requiredYears(job.description);
   let experience = SENIOR_TITLE.test(job.title) || years !== null ? MAX.experience : 7;
-  if (JUNIOR_TITLE.test(job.title)) { experience = 0; concerns.push('Junior-level title'); }
+  if (level) experience = 0;
   else if (years !== null && years > profile.years) { experience = 3; concerns.push(`Asks for ${years}+ years; you have about ${profile.years}`); }
   else if (years !== null) reasons.push(`Asks for ${years}+ years, within your experience`);
 
@@ -142,7 +152,7 @@ export function scoreDeterministically(job: NormalizedJob, profile: Profile): Ma
   if (US_HOURS.test(`${job.location ?? ''}. ${job.description}`)) { schedule = -5; concerns.push('Mentions US time zones; check the required overlap'); }
   if (/part[- ]?time|intern|temporary/i.test(job.employmentType ?? '')) concerns.push(`Employment type: ${job.employmentType}`);
 
-  const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0);
+  const cap = scoreCap(title > 0, eligibility.status, place, found.length > 0, level !== null);
   const score = Math.max(0, Math.min(cap, title + skills + eligibilityPoints + workplace + experience + employment + employerPoints + schedule));
   const eligibilityText = { ELIGIBLE: 'open to the Philippines', UNKNOWN: 'Philippines eligibility unconfirmed', INELIGIBLE: 'not open to the Philippines' }[eligibility.status];
   return {

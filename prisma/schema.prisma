@@ -8,35 +8,37 @@ datasource db {
 }
 
 model Job {
-  id                 String   @id @default(cuid())
-  source             String
-  sourceJobId        String?
-  canonicalUrl       String   @unique
+  id             String    @id @default(cuid())
+  source         String
+  sourceJobId    String?
+  canonicalUrl   String    @unique
   /// Legacy: a listing link, used only for jobs without SourceJob rows. New links live on SourceJob.
-  applyUrl           String?
-  title              String
-  company            String
-  location           String?
-  workplaceType      String?
-  employmentType     String?
-  description        String   @db.Text
-  publishedAt        DateTime?
-  discoveredAt       DateTime @default(now())
-  firstSeenAt        DateTime @default(now())
-  lastSeenAt         DateTime @default(now())
-  isActive           Boolean  @default(true)
-  expiresAt          DateTime?
-  salaryMin          Float?
-  salaryMax          Float?
-  salaryCurrency     String?
-  matchScore         Int?
-  matchSummary       String?  @db.Text
-  matchReasons       Json?
-  notifiedAt         DateTime?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  applyUrl       String?
+  title          String
+  company        String
+  location       String?
+  workplaceType  String?
+  employmentType String?
+  description    String    @db.Text
+  publishedAt    DateTime?
+  discoveredAt   DateTime  @default(now())
+  firstSeenAt    DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  isActive       Boolean   @default(true)
+  expiresAt      DateTime?
+  salaryMin      Float?
+  salaryMax      Float?
+  salaryCurrency String?
+  matchScore     Int?
+  matchSummary   String?   @db.Text
+  matchReasons   Json?
+  /// Rules and profile the score came from. Refreshed when they change.
+  matchVersion   String?
+  notifiedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  listings           SourceJob[]
+  listings SourceJob[]
 
   @@index([lastSeenAt])
   @@index([discoveredAt])
@@ -45,32 +47,32 @@ model Job {
 }
 
 model ScanRun {
-  id             String   @id @default(cuid())
-  startedAt      DateTime @default(now())
+  id             String          @id @default(cuid())
+  startedAt      DateTime        @default(now())
   finishedAt     DateTime?
-  status         String   @default("RUNNING")
-  sourcesChecked Int      @default(0)
-  jobsFound      Int      @default(0)
-  jobsNew        Int      @default(0)
-  alertsSent     Int      @default(0)
-  errorMessage   String?  @db.Text
+  status         String          @default("RUNNING")
+  sourcesChecked Int             @default(0)
+  jobsFound      Int             @default(0)
+  jobsNew        Int             @default(0)
+  alertsSent     Int             @default(0)
+  errorMessage   String?         @db.Text
   sourceRuns     SourceScanRun[]
 }
 
 /// An employer job board, or a search on a remote-job site. Never the whole job market.
 model JobSource {
-  id                  String    @id @default(cuid())
+  id                  String          @id @default(cuid())
   provider            String
   /// Board identifier, or the search term for search providers.
   board               String
-  enabled             Boolean   @default(true)
-  tags                String[]  @default([])
-  pollIntervalMinutes Int       @default(15)
+  enabled             Boolean         @default(true)
+  tags                String[]        @default([])
+  pollIntervalMinutes Int             @default(15)
   lastCheckedAt       DateTime?
   lastSuccessAt       DateTime?
-  lastError           String?   @db.Text
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  lastError           String?         @db.Text
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
   runs                SourceScanRun[]
   listings            SourceJob[]
 
@@ -109,21 +111,23 @@ enum ApplyMethod {
 
 /// One job as seen on one source. A job found in several places has several rows.
 model SourceJob {
-  id          String      @id @default(cuid())
-  jobId       String
-  job         Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  sourceId    String
-  source      JobSource   @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  id           String      @id @default(cuid())
+  jobId        String
+  job          Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  sourceId     String
+  source       JobSource   @relation(fields: [sourceId], references: [id], onDelete: Restrict)
   /// The source's own ID for the job.
-  externalId  String
+  externalId   String
   /// Exactly as the source gave it. Some sources require it unchanged.
-  listingUrl  String
+  listingUrl   String
   /// Only when the source provides one. Never guessed.
-  applyUrl    String?
-  applyMethod ApplyMethod @default(UNKNOWN)
-  expiresAt   DateTime?
-  firstSeenAt DateTime
-  lastSeenAt  DateTime
+  applyUrl     String?
+  applyMethod  ApplyMethod @default(UNKNOWN)
+  expiresAt    DateTime?
+  /// Version this listing was last scored with.
+  matchVersion String?
+  firstSeenAt  DateTime
+  lastSeenAt   DateTime
 
   @@unique([sourceId, externalId])
   @@index([externalId])

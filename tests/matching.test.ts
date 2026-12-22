@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mergeAi, scoreJob } from '../src/lib/matching';
+import { matchVersion, mergeAi, scoreJob } from '../src/lib/matching';
 import type { AiEvaluation } from '../src/lib/matching';
 import { loadProfile, parseSkills } from '../src/lib/profile';
 import { scoreDeterministically } from '../src/lib/scoring';
@@ -113,8 +113,13 @@ describe('rule-based scoring', () => {
   it('never alerts on a non-QA role', () => {
     expect(score({ title: 'Senior Backend Engineer', location: 'Philippines' }).score).toBeLessThan(ALERT);
   });
-  it('ranks QA management below individual-contributor roles', () => {
-    expect(score({ title: 'QA Manager' }).score).toBeLessThan(score().score);
+  it.each(['Junior QA Engineer', 'Associate Software Engineer in Test', 'QA Intern', 'Lead QA Engineer', 'QA Engineer Lead - WFH', 'Principal Test Lead', 'QA Principal', 'Staff QA Engineer', 'QA Manager', 'Senior Manager, QA Engineering', 'Principal QA Engineer/ QA Manager', 'Head of QA', 'Quality Assurance Team Leader'])('never alerts on "%s"', title => {
+    const result = score({ title, location: 'Philippines' });
+    expect(result.score).toBeLessThan(ALERT);
+    expect(result.concerns.join()).toContain('Level is outside base to senior');
+  });
+  it.each(['QA Engineer', 'Senior QA Engineer', '(Sr.) QA Automation Engineer', 'Mid-level SDET', 'QA Tester II', 'Senior/Lead QA Engineer', 'Lead or Senior QA Engineer', 'Junior to Mid QA Engineer', 'Test Analyst', 'Member of Technical Staff, QA Engineer'])('accepts "%s"', title => {
+    expect(score({ title, location: 'Philippines' }).score).toBeGreaterThanOrEqual(ALERT);
   });
   it('gives preferred skills less credit than required ones', () => {
     const required = score({ description: 'Requirements: Cypress.' }), preferred = score({ description: 'Nice to have: Cypress.' });
@@ -134,6 +139,12 @@ describe('rule-based scoring', () => {
   it('does not treat a missing salary as a rejection, and is repeatable', () => {
     expect(score().breakdown.cap).toBe(100);
     expect(score()).toEqual(score());
+  });
+  it('changes version when the profile changes, so stored jobs are re-scored', () => {
+    const before = matchVersion();
+    expect(matchVersion()).toBe(before);
+    vi.stubEnv('PROFILE_YEARS_EXPERIENCE', '8');
+    expect(matchVersion()).not.toBe(before);
   });
   it('parses skill weights', () => {
     expect(parseSkills('Katalon:3, SQL')).toEqual([{ name: 'Katalon', weight: 3 }, { name: 'SQL', weight: 1 }]);
