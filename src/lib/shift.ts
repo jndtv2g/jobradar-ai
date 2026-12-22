@@ -97,7 +97,7 @@ const NAMED: { pattern: RegExp; shifts: Shift[] }[] = [
   { pattern: /\b(?:night|graveyard|overnight)[- ]?shift\b/i, shifts: ['NIGHT'] },
   { pattern: /\b(?:mid|afternoon)[- ]?shift\b/i, shifts: ['MID'] },
   { pattern: /\b(?:morning|day)[- ]?shift\b|\b(?:based on|during|within) your (?:own |local |regional )?(?:time ?zone|business hours|working hours)\b/i, shifts: ['MORNING'] },
-  { pattern: /\bflexible (?:working |work )?(?:hours|schedules?)\b|\b(?:set|choose) your own (?:hours|schedule)\b/i, shifts: ['FLEXIBLE'] }
+  { pattern: /\bflexible (?:working |work )?(?:hours|schedules?)\b|\b(?:set|choose|pick|manage) your (?:own |preferred )?(?:working |work )?(?:hours|schedule)\b|\bwork (?:when(?:ever)? you want|on your own schedule|(?:independently and )?asynchronously)\b/i, shifts: ['FLEXIBLE'] }
 ];
 
 /** Most specific statement wins: clock times, then a zone's hours, then a named shift. Null when not stated. */

@@ -25,11 +25,15 @@ describe('findSchedule', () => {
     ['Permanent graveyard shift', 'NIGHT', null],
     ['Schedule : Day Shift (Australia-based client) Monday to Friday', 'MORNING', null],
     ['Working hours follow day schedules based on your regional time zone', 'MORNING', null],
-    ['Flexible working hours', 'FLEXIBLE', null]
+    ['Flexible working hours', 'FLEXIBLE', null],
+    ['Pick your time-zone, choose your preferred hours', 'FLEXIBLE', null],
+    ['Full flexibility : Work when you want, as much as you want', 'FLEXIBLE', null],
+    ['Work on your own schedule, anywhere', 'FLEXIBLE', null],
+    ['Work independently and asynchronously to meet deadlines', 'FLEXIBLE', null]
   ])('reads "%s"', (text, shift, hours) => {
     expect(read(text)).toMatchObject({ shifts: [shift], hours });
   });
-  it.each(['Embed shift-left practices in QA', 'Handle end-of-shift reports', 'Our team works across US time zones', 'For instance, this may mean Central Standard Time (CST) working hours', 'We serve US clients', 'Generous flexible time off', 'Lead a team in your time zone', 'Candidates in Middle Eastern timezones for this shift', 'Webinar 1 PM to 2 PM EST', 'Flexibility with working hours is essential', 'Work with us and grow', 'We are a central European company'])('ignores "%s"', text => {
+  it.each(['Embed shift-left practices in QA', 'Handle end-of-shift reports', 'Our team works across US time zones', 'For instance, this may mean Central Standard Time (CST) working hours', 'We serve US clients', 'A QA Engineer for our U.S. client in consulting', 'Work schedule: Regular shift', 'Deliver to fixed schedules', 'Support a 24x7 environment, including on-call', 'Generous flexible time off', 'Lead a team in your time zone', 'Candidates in Middle Eastern timezones for this shift', 'Webinar 1 PM to 2 PM EST', 'Flexibility with working hours is essential', 'Work with us and grow', 'We are a central European company'])('ignores "%s"', text => {
     expect(read(text)).toBeNull();
   });
   it('assumes PH time without a zone only when the job is for the Philippines alone', () => {
