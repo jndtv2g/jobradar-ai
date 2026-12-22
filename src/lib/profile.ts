@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export type ProfileSkill = { name: string; weight: number };
 
-const DEFAULT_SKILLS = 'Katalon:3,Cypress:2,Java Selenium:2,C# Selenium:2,Selenium:1,Playwright:1,API testing:2,SQL:1,TypeScript:1,JavaScript:1,Salesforce SFCC:2,ERP testing:2,Magento:1,Shopify:1';
+const DEFAULT_SKILLS = 'Katalon:3,Cypress:2,Java Selenium:2,C# Selenium:2,Selenium:1,Playwright:1,API testing:2,Manual testing:2,SQL:1,TypeScript:1,JavaScript:1,Salesforce SFCC:2,ERP testing:2,Magento:1,Shopify:1';
 
 /** "Katalon:3,SQL" becomes Katalon at weight 3 and SQL at the default weight of 1. */
 export function parseSkills(value: string): ProfileSkill[] {

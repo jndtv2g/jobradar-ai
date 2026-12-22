@@ -41,7 +41,7 @@ export function mergeAi(rules: MatchResult, ai: AiEvaluation, job: NormalizedJob
     if (ai.eligibility.status === 'INELIGIBLE') eligibility = { status: 'INELIGIBLE', reason: 'AI found a location restriction', evidence: quote };
     if (ai.eligibility.status === 'ELIGIBLE' && supportsPhilippines(quote)) eligibility = { status: 'ELIGIBLE', reason: 'AI found Philippines eligibility', evidence: quote };
   }
-  const cap = scoreCap(rules.breakdown.title > 0, eligibility.status, assessWorkplace(job));
+  const cap = scoreCap(rules.breakdown.title > 0, eligibility.status, assessWorkplace(job), rules.skillsFound.length > 0);
   // Keep the rule-based eligibility warning visible unless AI resolved it.
   const concerns = eligibility.status === 'ELIGIBLE' ? ai.concerns : [...new Set([eligibility.reason, ...ai.concerns])];
   return { ...rules, score: Math.min(cap, ai.score), summary: ai.summary, reasons: ai.reasons, concerns, eligibility, breakdown: { ...rules.breakdown, cap }, evaluatedBy: model };
