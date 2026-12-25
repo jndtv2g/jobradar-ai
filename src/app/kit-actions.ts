@@ -1,26 +1,14 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
-import { AnswersSchema, KitError, readResume, writeKit } from '@/lib/kit';
+import { guarded } from '@/lib/guarded';
+import type { Result } from '@/lib/guarded';
+import { AnswersSchema, readResume, writeKit } from '@/lib/kit';
 import { prisma } from '@/lib/prisma';
-import { checkAccess, SESSION_COOKIE } from '@/lib/session';
 
-type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const MAX_PDF_BYTES = 4 * 1024 * 1024;
 const MAX_RESUME_CHARS = 30_000;
 /** A guard against a runaway bill, well above normal use. */
 const MAX_KITS_PER_DAY = 25;
-
-/** Actions can be called directly, so each one checks the session itself. */
-async function guarded<T>(work: () => Promise<Result<T>>): Promise<Result<T>> {
-  if (await checkAccess((await cookies()).get(SESSION_COOKIE)?.value) !== 'allowed') return { ok: false, error: 'Sign in again.' };
-  try { return await work(); }
-  catch (error) {
-    if (error instanceof KitError) return { ok: false, error: error.message };
-    console.error('Action failed:', error);
-    return { ok: false, error: 'Something went wrong. Nothing was saved.' };
-  }
-}
 
 /** Returns the resume's text for you to check. Nothing is saved, and the PDF is not kept. */
 export async function extractResume(form: FormData): Promise<Result<{ text: string }>> {

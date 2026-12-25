@@ -10,6 +10,7 @@ import { prisma } from './prisma';
 import { loadProfile } from './profile';
 import { loadRates, refreshRates } from './rates';
 import { fetchBoard } from './providers';
+import { pushConfigured, renderPush, sendPush } from './push';
 import { isDue, SourceSchema, toRow } from './sources';
 import type { JobSource } from './types';
 
@@ -49,6 +50,24 @@ async function scanSource(source: SourceRow, scanRunId: string, now: Date) {
 /** Keeps the email under Gmail's clipping limit. The rest go out when their source is next checked. */
 const MAX_PER_EMAIL = 40;
 
+/** Current matches from this scan that you have not decided on. */
+const alertable = (now: Date) => ({ isActive: true, applicationStatus: null, lastSeenAt: { gte: now }, matchScore: { gte: Number(process.env.MIN_ALERT_SCORE || 70) }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] });
+const bestFirst = [{ matchScore: 'desc' as const }, { discoveredAt: 'asc' as const }];
+
+/**
+ * Sends one notification about every match not yet sent to your devices. Separate from email, so neither depends on the other.
+ * With no devices, matches still count as handled; otherwise turning notifications on would announce every old one.
+ */
+async function sendNotifications(now: Date, errors: string[]) {
+  if (!pushConfigured()) return;
+  try {
+    const pending = await prisma.job.findMany({ where: { ...alertable(now), pushedAt: null }, orderBy: bestFirst, select: { id: true, title: true, company: true, matchScore: true } });
+    if (!pending.length) return;
+    await sendPush(renderPush(pending));
+    await prisma.job.updateMany({ where: { id: { in: pending.map(job => job.id) } }, data: { pushedAt: new Date() } });
+  } catch (error) { errors.push(`notifications: ${message(error)}`); }
+}
+
 /**
  * Sends one email with every unsent match seen in this scan, and returns how many jobs it listed.
  * If sending fails, jobs stay unsent and are retried when their source is next checked.
@@ -56,8 +75,8 @@ const MAX_PER_EMAIL = 40;
 async function sendAlerts(now: Date, errors: string[]): Promise<number> {
   if (!emailConfigured()) { console.warn('Email not configured; skipping alerts.'); return 0; }
   const pending = await prisma.job.findMany({
-    where: { isActive: true, applicationStatus: null, notifiedAt: null, lastSeenAt: { gte: now }, matchScore: { gte: Number(process.env.MIN_ALERT_SCORE || 70) }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-    orderBy: [{ matchScore: 'desc' }, { discoveredAt: 'asc' }],
+    where: { ...alertable(now), notifiedAt: null },
+    orderBy: bestFirst,
     include: withListings,
     take: MAX_PER_EMAIL
   });
@@ -103,6 +122,7 @@ export async function finishScan({ id, now }: { id: string; now: Date }) {
       }
     }));
     await closeFinishedJobs(now);
+    await sendNotifications(now, errors);
     totals.alertsSent = await sendAlerts(now, errors);
     await prisma.scanRun.update({ where: { id }, data: { finishedAt: new Date(), status: errors.length ? 'PARTIAL' : 'SUCCESS', ...totals, errorMessage: errors.join('\n') || null } });
     return { runId: id, ...totals, errors };

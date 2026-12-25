@@ -36,7 +36,10 @@ model Job {
   matchReasons   Json?
   /// Rules and profile the score came from. Refreshed when they change.
   matchVersion   String?
+  /// When it was emailed.
   notifiedAt     DateTime?
+  /// When it was sent to devices, or needed no sending because none were subscribed.
+  pushedAt       DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -159,6 +162,16 @@ model ScanLock {
   holder    String
   /// The lock frees itself after this, in case a scan is killed.
   expiresAt DateTime
+}
+
+/// One browser or installed app that receives notifications.
+model PushSubscription {
+  /// The push service's address for this device.
+  endpoint  String   @id
+  /// Keys that encrypt messages, so only this device can read them.
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
 }
 
 /// Your own facts for application kits. A single row.

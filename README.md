@@ -89,12 +89,22 @@ Set these in `.env`:
 
 Until email is configured, matches are stored but not sent, and the first email will include them if they are still listed.
 
+## Notifications
+
+Each scan can also send one notification to your phone or computer, using the same `MIN_ALERT_SCORE` as email. Email and notifications do not depend on each other.
+
+1. Run `npm run db:migrate` against the production database **before** deploying this version. Without it, the dashboard stops working.
+2. Make a key pair with `npx web-push generate-vapid-keys`. Set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in Vercel under Production, then redeploy. Keep the private key secret, and keep the same pair: a new one turns notifications off on every device.
+3. On each device, open **Profile**, choose **Turn on for this device**, then **Send a test**. An iPhone or iPad needs iOS 16.4 or later and JobRadar [installed](#install-as-an-app).
+
+Tapping a notification opens the job, or the list if there are several. Job titles and companies pass through Apple, Google or Mozilla encrypted, so only your device can read them. Failures are listed on the **Scans** page.
+
 ## Deploy with scans every 15 minutes
 
 Both services are free. Vercel hosts the app, and [cron-job.org](https://cron-job.org) triggers the scans, because Vercel's free scheduler runs only once a day.
 
 1. **Database:** run `npm run db:migrate` whenever a release adds a migration. Vercel does not do this.
-2. **Vercel:** import the GitHub repository and add these **Production** environment variables before deploying: `DATABASE_URL`, `CRON_SECRET`, `DASHBOARD_PASSWORD`, `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`. Add `ANTHROPIC_API_KEY` for application kits, and any `PROFILE_*` or `MIN_ALERT_SCORE` values you changed.
+2. **Vercel:** import the GitHub repository and add these **Production** environment variables before deploying: `DATABASE_URL`, `CRON_SECRET`, `DASHBOARD_PASSWORD`, `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`. Add `ANTHROPIC_API_KEY` for application kits, the `VAPID_*` keys for notifications, and any `PROFILE_*` or `MIN_ALERT_SCORE` values you changed.
 3. **cron-job.org:** create a job for `https://<your-app>.vercel.app/api/cron/scan`, every 15 minutes, method `POST`, with the header `Authorization: Bearer <CRON_SECRET>`.
 
 The scan endpoint replies at once and works in the background, since cron-job.org stops waiting after 30 seconds. Check the **Scans** page for results. Only one scan runs at a time; if one is killed, the next can start within 6 minutes.

@@ -15,7 +15,7 @@ describe('sign-in', () => {
     const response = await visit(path);
     expect(response.headers.get('location')).toBe('https://x.test/login');
   });
-  it.each(['/login', '/api/login', '/api/cron/scan', '/apple-icon.png', '/sw.js', '/offline.html', '/manifest.webmanifest', ...manifest().icons!.map(icon => icon.src)])('leaves %s reachable', async path => {
+  it.each(['/login', '/api/login', '/api/cron/scan', '/apple-icon.png', '/sw.js', '/badge.png', '/offline.html', '/manifest.webmanifest', ...manifest().icons!.map(icon => icon.src)])('leaves %s reachable', async path => {
     expect((await visit(path)).headers.get('x-middleware-next')).toBe('1');
   });
   it('accepts a valid session only', async () => {

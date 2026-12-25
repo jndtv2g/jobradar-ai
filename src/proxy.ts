@@ -4,8 +4,8 @@ import { checkAccess, SESSION_COOKIE } from './lib/session';
 
 /** Everything needs a sign-in except these. The scan endpoint checks its own secret. */
 const PUBLIC = new Set(['/login', '/api/login', '/api/cron/scan', '/icon.svg',
-  // Installing the app and its offline page. Browsers fetch these without the session cookie.
-  '/manifest.webmanifest', '/apple-icon.png', '/icon-192.png', '/icon-512.png', '/icon-maskable.png', '/sw.js', '/offline.html']);
+  // Installing the app, its offline page and notifications. Browsers fetch these without the session cookie.
+  '/manifest.webmanifest', '/apple-icon.png', '/icon-192.png', '/icon-512.png', '/icon-maskable.png', '/badge.png', '/sw.js', '/offline.html']);
 
 export async function proxy(request: NextRequest) {
   if (PUBLIC.has(request.nextUrl.pathname)) return NextResponse.next();
