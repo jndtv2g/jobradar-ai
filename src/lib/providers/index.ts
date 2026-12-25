@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { getJson } from '../http';
 import { makePay } from '../pay';
+import { fetchLinkedInAlerts } from './linkedin';
 import type { FetchResult, JobSource, NormalizedJob } from '../types';
 
 // Only the fields we read. Unknown fields are ignored, so providers can add more.
@@ -82,10 +83,12 @@ async function fetchHimalayas(query: string): Promise<FetchResult> {
   return { ...result, complete: result.complete && ended };
 }
 
-export async function fetchBoard(source: JobSource): Promise<FetchResult> {
+/** `since` limits sources that keep a history, such as emails. Others always return what is open now. */
+export async function fetchBoard(source: JobSource, since?: Date): Promise<FetchResult> {
   const board = encodeURIComponent(source.board);
   const jobList = z.object({ jobs: z.array(z.unknown()) });
   switch (source.provider) {
+    case 'linkedin': return fetchLinkedInAlerts(since);
     case 'himalayas': return fetchHimalayas(source.board);
     case 'greenhouse': {
       const { jobs } = jobList.parse(await getJson(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs?content=true`));

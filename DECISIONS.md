@@ -23,6 +23,8 @@
 
 **HiringCafe detail:** its [documentation](https://hiringcafe.com/documentation/hiringcafe-claude-connector) and terms pages blocked automated reading, so the row above comes from search excerpts, not the pages themselves. Unconfirmed: whether an unattended server may call it, whether results may be stored and emailed, rate limits, and returned fields. No request was made to its server.
 
+**LinkedIn alerts (decided 2026-12-22):** JobRadar reads the owner's own alert emails, forwarded from Gmail to Resend. It has no access to the inbox and never contacts LinkedIn.
+
 **Third-party scrapers** of LinkedIn, Indeed or HiringCafe are not used.
 
 ## Hosting (2026-12-22)
