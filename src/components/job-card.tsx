@@ -23,7 +23,7 @@ export function JobCard({ job, match, pay, rates, target, link, now, order }: Pr
       <Pill icon="scans" title={match?.schedule?.hours ? `${match.schedule.hours} PH time` : undefined}>{shift === 'Not stated' ? 'Shift not stated' : `${shift}${/overlap|Rotating|Flexible/.test(shift) ? '' : ' shift'}`}</Pill>
     </div>
     <PayBlock pay={pay} rates={rates} target={target} />
-    <p className="skills">{skills.length ? <>{skills.slice(0, CHIPS).join(' · ')}{skills.length > CHIPS && ` · +${skills.length - CHIPS}`}</> : 'No matching skills listed'}</p>
+    <p className="skills">{skills.length ? <>{skills.slice(0, CHIPS).join(' · ')}{skills.length > CHIPS && ` · +${skills.length - CHIPS}`}</> : match?.limited ? 'Open the listing to see skills, shift and pay' : 'No matching skills listed'}</p>
     <div className="card-foot"><StatusSelect jobId={job.id} title={job.title} status={job.applicationStatus} />
       {job.applicationStatus && <span className="muted">{isClosed(job, now) ? <strong className="warn">Listing closed</strong> : job.statusChangedAt && manilaDate(job.statusChangedAt)}</span>}
       <a className="open" href={link.url} target="_blank" rel="noreferrer" aria-label={`${link.label}: ${job.title}`} title={link.label}><Icon name="open" size={18} /></a></div>

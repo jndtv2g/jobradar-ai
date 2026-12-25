@@ -12,7 +12,7 @@ describe('sources', () => {
     expect(isDue(checked(10), now)).toBe(false);
   });
   it('rejects unknown providers and polls Himalayas hourly', () => {
-    expect(SourceSchema.safeParse({ provider: 'linkedin', board: 'x' }).success).toBe(false);
+    expect(SourceSchema.safeParse({ provider: 'indeed', board: 'x' }).success).toBe(false);
     expect(toRow(SourceSchema.parse({ provider: 'himalayas', board: 'qa' })).pollIntervalMinutes).toBe(60);
   });
   it('ships a valid starter list without duplicates', () => {

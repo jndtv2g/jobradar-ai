@@ -36,6 +36,8 @@ model Job {
   matchReasons   Json?
   /// Rules and profile the score came from. Refreshed when they change.
   matchVersion   String?
+  /// False when no source gave a description, as with LinkedIn alerts.
+  hasDetails     Boolean   @default(true)
   /// When it was emailed.
   notifiedAt     DateTime?
   /// When it was sent to devices, or needed no sending because none were subscribed.

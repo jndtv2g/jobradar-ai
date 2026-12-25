@@ -62,6 +62,7 @@ npm run sources -- disable greenhouse canonical  # stops scanning, keeps history
 |---|---|---|
 | `greenhouse`, `lever`, `ashby` | An employer's board identifier | 15 minutes |
 | `himalayas` | A search term, limited to remote jobs open to the Philippines | 60 minutes |
+| `linkedin` | Only a label. Reads forwarded job-alert emails; added by itself when set up | 15 minutes |
 
 **Finding an employer's board:** open its careers page and follow a job link. The identifier is the part after the domain in `job-boards.greenhouse.io/<board>`, `jobs.lever.co/<board>` or `jobs.ashbyhq.com/<board>`. Then run `check`, which fails if the board does not exist and shows how many of its jobs are remote and open to the Philippines.
 
@@ -70,6 +71,24 @@ The starter list in `prisma/sources.json` was chosen on 2026-12-22 by checking l
 **Himalayas terms:** credit Himalayas, keep its apply links unchanged, hide expired jobs, and do not republish its listings. The dashboard and emails follow this. Check the [API terms](https://himalayas.app/api) before making the dashboard public.
 
 `JOB_SOURCES_JSON` still works: its entries are added to the database on the next scan.
+
+### LinkedIn job alerts
+
+JobRadar never contacts LinkedIn. It reads the job-alert emails LinkedIn sends you, which Gmail forwards to a private Resend address.
+
+1. **LinkedIn:** create alerts for your searches (up to 20). Choose **Daily** and email. Leave the experience filter off, because employers often mislabel it.
+2. **Resend:** under **Emails > Receiving**, open the menu and copy the **Receiving address**. Use any hard-to-guess name before the `@`, and keep it private.
+3. **Resend:** create a second API key with **Full access**, and set it as `RESEND_INBOUND_API_KEY`. The sending key cannot read email.
+4. **Gmail:** in **Settings > Forwarding and POP/IMAP**, add that address. Open Gmail's confirmation message in Resend's Receiving list and follow its link.
+5. **Gmail:** leave forwarding of all mail **disabled**. Search for `from:jobalerts-noreply@linkedin.com`, create a filter, and choose **Forward it to** that address.
+
+**What to know**
+
+- LinkedIn sends alerts daily or weekly, so these jobs arrive up to a day late.
+- Alerts contain only a title, company and location. Shift, pay and skills stay unknown until you open the listing. If another site has the same job in full, that version is used.
+- Remote, level and location rules still apply. LinkedIn jobs are shown for 14 days, since alerts never say when a job closes.
+- Only emails from LinkedIn's alert address that pass their signature check are opened. The links in them carry personal sign-in tokens, so JobRadar keeps only the job number.
+- Received emails count toward Resend's free limit of 100 a day, together with sent ones.
 
 ## Email
 
@@ -104,7 +123,7 @@ Tapping a notification opens the job, or the list if there are several. Job titl
 Both services are free. Vercel hosts the app, and [cron-job.org](https://cron-job.org) triggers the scans, because Vercel's free scheduler runs only once a day.
 
 1. **Database:** run `npm run db:migrate` whenever a release adds a migration. Vercel does not do this.
-2. **Vercel:** import the GitHub repository and add these **Production** environment variables before deploying: `DATABASE_URL`, `CRON_SECRET`, `DASHBOARD_PASSWORD`, `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`. Add `ANTHROPIC_API_KEY` for application kits, the `VAPID_*` keys for notifications, and any `PROFILE_*` or `MIN_ALERT_SCORE` values you changed.
+2. **Vercel:** import the GitHub repository and add these **Production** environment variables before deploying: `DATABASE_URL`, `CRON_SECRET`, `DASHBOARD_PASSWORD`, `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`. Add `RESEND_INBOUND_API_KEY` for LinkedIn alerts, `ANTHROPIC_API_KEY` for application kits, the `VAPID_*` keys for notifications, and any `PROFILE_*` or `MIN_ALERT_SCORE` values you changed.
 3. **cron-job.org:** create a job for `https://<your-app>.vercel.app/api/cron/scan`, every 15 minutes, method `POST`, with the header `Authorization: Bearer <CRON_SECRET>`.
 
 The scan endpoint replies at once and works in the background, since cron-job.org stops waiting after 30 seconds. Check the **Scans** page for results. Only one scan runs at a time; if one is killed, the next can start within 6 minutes.
@@ -228,7 +247,7 @@ JobRadar's own discovery time is stored separately. A 15-minute scan cannot guar
 
 ## Current MVP limitations / next steps
 
-- It does not search LinkedIn or the whole internet.
+- It does not search LinkedIn itself or the whole internet.
 - The same job on two sites is only recognized if the title and company match.
 - Application links are not checked, so one may be out of date.
 - Most listings do not say where the employer is based, so that boost is rare.

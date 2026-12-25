@@ -1,5 +1,5 @@
-export const PROVIDERS = ['greenhouse', 'lever', 'ashby', 'himalayas'] as const;
-/** `board` is an employer's board identifier, or a search term for Himalayas. */
+export const PROVIDERS = ['greenhouse', 'lever', 'ashby', 'himalayas', 'linkedin'] as const;
+/** `board` is an employer's board identifier, a search term for Himalayas, or just a label for LinkedIn alerts. */
 export type JobSource = { provider: (typeof PROVIDERS)[number]; board: string };
 /** `complete` is false when listings may be missing, so absence does not mean a job closed. */
 export type FetchResult = { jobs: NormalizedJob[]; complete: boolean; invalid: number };
@@ -31,6 +31,8 @@ export type MatchResult = {
   schedule: Schedule | null;
   /** Copy of schedule.shifts, always present so it can be filtered. Empty when not stated. */
   shifts: Shift[];
+  /** True when only the title, company and location are known. */
+  limited: boolean;
   /** Rule-based points per component, and the maximum total allowed. */
   breakdown: { title: number; skills: number; eligibility: number; workplace: number; experience: number; employment: number; employer: number; schedule: number; cap: number };
   version: string; /** 'rules' or the AI model name. */ evaluatedBy: string;

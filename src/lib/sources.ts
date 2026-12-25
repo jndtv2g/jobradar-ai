@@ -12,7 +12,7 @@ export const SourceSchema = z.object({
 export const defaultInterval = (provider: string) => (provider === 'himalayas' ? 60 : 15);
 export const toRow = (source: z.infer<typeof SourceSchema>) => ({ ...source, pollIntervalMinutes: source.pollIntervalMinutes ?? defaultInterval(source.provider) });
 
-const NAMES: Record<string, string> = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', himalayas: 'Himalayas' };
+const NAMES: Record<string, string> = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', himalayas: 'Himalayas', linkedin: 'LinkedIn' };
 export const sourceName = (provider: string) => NAMES[provider] ?? provider;
 
 /** The scheduler never fires at an exact interval, so allow a minute of drift. */
