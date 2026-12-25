@@ -103,6 +103,16 @@ The scan endpoint replies at once and works in the background, since cron-job.or
 
 The deployed dashboard needs `DASHBOARD_PASSWORD` (at least 12 characters). Without it the site refuses to open. Sessions last 30 days, and changing the password signs everyone out. Failed attempts are slowed down but not locked out, so use a long random password. Local development needs no password unless you set one.
 
+### Install as an app
+
+Open the deployed site and sign in, then:
+
+- **iPhone or iPad (Safari):** Share, then **Add to Home Screen**. The app keeps its own sign-in, so enter the password once more.
+- **Android (Chrome):** menu, then **Add to Home screen** or **Install app**.
+- **Mac or Windows (Chrome or Edge):** the install icon in the address bar. In Safari on a Mac: **File**, then **Add to Dock**.
+
+It updates with each deployment. Without a connection it shows an offline page; jobs are never stored on the device. Change the version in `public/sw.js` whenever `public/offline.html` changes.
+
 ## Matching behavior
 
 1. The scanner fetches each enabled source that is due, retrying timeouts, rate limits and server errors up to twice. One failing source does not stop the others.

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Offline - JobRadar AI</title>
+<script>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')})()</script>
+<style>
+  :root { color-scheme: light; --bg: #f4f6fb; --text: #0f172a; --muted: #566179; --accent: #5b3df5; }
+  .dark { color-scheme: dark; --bg: #0b1120; --text: #f1f5f9; --muted: #94a3b8; --accent: #6d4ff7; }
+  body { display: grid; place-content: center; justify-items: center; gap: 12px; box-sizing: border-box; min-height: 100dvh; margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, sans-serif; text-align: center; }
+  h1, p { margin: 0; } h1 { font-size: 26px; letter-spacing: -.025em; } p { max-width: 320px; color: var(--muted); }
+  button { min-height: 46px; margin-top: 12px; padding: 0 24px; background: var(--accent); border: 0; border-radius: 12px; color: #fff; font: inherit; font-weight: 550; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<!-- Kept in one file: nothing else can load without a connection. -->
+<svg width="64" height="64" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#7c3aed"/><path d="M16 16l5-5M16 7a9 9 0 1 0 9 9M16 11.500a4.500 4.500 0 1 0 4.500 4.500" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+<h1>You’re offline</h1>
+<p>JobRadar needs a connection to show your jobs. It will reload when you’re back online.</p>
+<button type="button">Try again</button>
+<script>
+  // A failed sign-in leaves the address on an API path, which cannot be opened as a page.
+  function retry() { if (location.pathname.indexOf('/api/') === 0) location.replace('/'); else location.reload(); }
+  document.querySelector('button').addEventListener('click', retry);
+  addEventListener('online', retry);
+</script>
+</body>
+</html>

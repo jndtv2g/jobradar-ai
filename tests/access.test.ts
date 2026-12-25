@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import manifest from '../src/app/manifest';
 import { getJson, retryAfterMs } from '../src/lib/http';
 import { createSession, isValidSession, SESSION_COOKIE, SESSION_DAYS, sessionSecret } from '../src/lib/session';
 import { proxy } from '../src/proxy';
@@ -14,7 +15,7 @@ describe('sign-in', () => {
     const response = await visit(path);
     expect(response.headers.get('location')).toBe('https://x.test/login');
   });
-  it.each(['/login', '/api/login', '/api/cron/scan'])('leaves %s reachable', async path => {
+  it.each(['/login', '/api/login', '/api/cron/scan', '/apple-icon.png', '/sw.js', '/offline.html', '/manifest.webmanifest', ...manifest().icons!.map(icon => icon.src)])('leaves %s reachable', async path => {
     expect((await visit(path)).headers.get('x-middleware-next')).toBe('1');
   });
   it('accepts a valid session only', async () => {
